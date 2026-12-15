@@ -2,7 +2,13 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { UserSession } from "@/lib/auth";
-import { SECCIONES, PORCENTAJES_JEFE } from "@/lib/config";
+import {
+  SECCIONES,
+  RANGOS_MECANICA,
+  esRangoMecanicaValido,
+  obtenerConfigRangoMecanica,
+  obtenerPorcentajeComision,
+} from "@/lib/config";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faPlay,
@@ -264,12 +270,11 @@ export function BitacoraTrabajadorView({ user, offset, onActualizacion }: Bitaco
     }
   };
 
-  // Cálculo en vivo de la comisión
+  // Cálculo en vivo de la comisión según nivel de Mecánica / rol y sección
   const montoNumerico = parseFloat(montoServicio.replace(/[^0-9]/g, "")) || 0;
-  const esJefe = user.rol === "superadmin" || user.rol === "jefe";
-  const porcentajeComision = esJefe
-    ? (PORCENTAJES_JEFE[seccionServicio] ?? SECCIONES[seccionServicio]?.comision_servicio ?? 0.3)
-    : (SECCIONES[seccionServicio]?.comision_servicio ?? 0.3);
+  const rangoMecCfg = obtenerConfigRangoMecanica(user.rango_mecanica, user.rol);
+  const porcentajeComision = obtenerPorcentajeComision(seccionServicio, user.rol, user.rango_mecanica);
+  const porcentajeTurno = obtenerPorcentajeComision(seccionTurno, user.rol, user.rango_mecanica);
 
   const comisionCalculada = Math.round(montoNumerico * porcentajeComision);
   const parteClub = Math.max(0, montoNumerico - comisionCalculada);
@@ -445,6 +450,11 @@ export function BitacoraTrabajadorView({ user, offset, onActualizacion }: Bitaco
               <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-black uppercase text-amber-400 border border-amber-500/30">
                 {user.rol === "superadmin" ? "Mesa Directiva" : user.rol === "jefe" ? "Oficial / Jefe" : "Miembro / Trabajador"}
               </span>
+              {esRangoMecanicaValido(user.rango_mecanica) && (
+                <span className="rounded-full bg-purple-500/15 px-2.5 py-0.5 text-[10px] font-black uppercase text-purple-300 border border-purple-500/30">
+                  {RANGOS_MECANICA[user.rango_mecanica].nombre} · {Math.round(RANGOS_MECANICA[user.rango_mecanica].comision * 100)}%
+                </span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 mt-1">
@@ -633,13 +643,17 @@ export function BitacoraTrabajadorView({ user, offset, onActualizacion }: Bitaco
                   <div className="flex justify-between">
                     <span>Sueldo base:</span>
                     <span className="font-bold text-amber-400">
-                      {SECCIONES[seccionTurno]?.usa_sueldo_base ? "$10.000 (>= 10 hrs)" : "Por comisiones"}
+                      {seccionTurno === "mecanica"
+                        ? `$${rangoMecCfg.sueldo_base.toLocaleString("es-CL")} (>= 10 hrs)`
+                        : SECCIONES[seccionTurno]?.usa_sueldo_base
+                        ? "$20.000 (>= 10 hrs)"
+                        : "Por comisiones"}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Comisión del área:</span>
+                    <span>Tu comisión del área:</span>
                     <span className="font-bold text-emerald-400">
-                      {Math.round((SECCIONES[seccionTurno]?.comision_servicio || 0) * 100)}%
+                      {Math.round(porcentajeTurno * 100)}%
                     </span>
                   </div>
                 </div>

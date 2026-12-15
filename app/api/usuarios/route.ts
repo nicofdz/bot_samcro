@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, hashPassword } from "@/lib/auth";
 import { query, queryOne, ensurePerfilColumns, isPostgres } from "@/lib/db";
+import { esRangoMecanicaValido } from "@/lib/config";
 
 export async function GET() {
   try {
@@ -16,11 +17,12 @@ export async function GET() {
       nombre: string | null;
       avatar_url: string | null;
       rol: string;
+      rango_mecanica: string | null;
       permisos: string;
       debe_cambiar_password: number;
       discord_id: string | null;
       creado_en: string;
-    }>("SELECT username, nombre, avatar_url, rol, permisos, debe_cambiar_password, discord_id, creado_en FROM usuarios ORDER BY username ASC");
+    }>("SELECT username, nombre, avatar_url, rol, rango_mecanica, permisos, debe_cambiar_password, discord_id, creado_en FROM usuarios ORDER BY username ASC");
 
     const usuarios = rows.map((u) => {
       let permisos: string[] = [];
@@ -34,6 +36,7 @@ export async function GET() {
         nombre: u.nombre || null,
         avatar_url: u.avatar_url || null,
         rol: u.rol,
+        rango_mecanica: u.rango_mecanica || null,
         permisos,
         debe_cambiar_password: Boolean(u.debe_cambiar_password),
         discord_id: u.discord_id || null,
@@ -70,6 +73,7 @@ export async function POST(request: Request) {
         : Array.isArray(body.permisos)
         ? body.permisos.filter((p: unknown): p is string => typeof p === "string")
         : [];
+    const rangoMecanica = esRangoMecanicaValido(body.rango_mecanica) ? body.rango_mecanica : null;
     const nombre = (body.nombre || "").trim() || null;
     const discord_id = (body.discord_id || "").trim() || null;
 
@@ -96,23 +100,24 @@ export async function POST(request: Request) {
 
     if (isPostgres()) {
       await query(
-        `INSERT INTO usuarios (username, password_hash, rol, permisos, debe_cambiar_password, creado_en, nombre, discord_id, avatar_url)
-         VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8)
+        `INSERT INTO usuarios (username, password_hash, rol, rango_mecanica, permisos, debe_cambiar_password, creado_en, nombre, discord_id, avatar_url)
+         VALUES ($1, $2, $3, $4, $5, 1, $6, $7, $8, $9)
          ON CONFLICT (username) DO UPDATE SET
          password_hash = EXCLUDED.password_hash,
          rol = EXCLUDED.rol,
+         rango_mecanica = EXCLUDED.rango_mecanica,
          permisos = EXCLUDED.permisos,
          debe_cambiar_password = EXCLUDED.debe_cambiar_password,
          nombre = COALESCE(EXCLUDED.nombre, usuarios.nombre),
          discord_id = COALESCE(EXCLUDED.discord_id, usuarios.discord_id),
          avatar_url = COALESCE(usuarios.avatar_url, EXCLUDED.avatar_url)`,
-        [username, passwordHash, rol, JSON.stringify(permisos), nowIso, nombre, discordIdFinal, avatarUrlAuto]
+        [username, passwordHash, rol, rangoMecanica, JSON.stringify(permisos), nowIso, nombre, discordIdFinal, avatarUrlAuto]
       );
     } else {
       await query(
-        `INSERT OR REPLACE INTO usuarios (username, password_hash, rol, permisos, debe_cambiar_password, creado_en, nombre, discord_id, avatar_url)
-         VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8)`,
-        [username, passwordHash, rol, JSON.stringify(permisos), nowIso, nombre, discordIdFinal, avatarUrlAuto]
+        `INSERT OR REPLACE INTO usuarios (username, password_hash, rol, rango_mecanica, permisos, debe_cambiar_password, creado_en, nombre, discord_id, avatar_url)
+         VALUES ($1, $2, $3, $4, $5, 1, $6, $7, $8, $9)`,
+        [username, passwordHash, rol, rangoMecanica, JSON.stringify(permisos), nowIso, nombre, discordIdFinal, avatarUrlAuto]
       );
     }
 

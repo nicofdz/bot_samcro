@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { SECCIONES } from "@/lib/config";
+import {
+  SECCIONES,
+  RANGOS_MECANICA,
+  RANGOS_MECANICA_LISTA,
+  RangoMecanicaKey,
+  esRangoMecanicaValido,
+} from "@/lib/config";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faUsers,
@@ -15,6 +21,7 @@ import {
   faCheck,
   faKey,
   faShieldHalved,
+  faWrench,
 } from "@fortawesome/free-solid-svg-icons";
 
 interface Usuario {
@@ -22,6 +29,7 @@ interface Usuario {
   nombre?: string | null;
   avatar_url?: string | null;
   rol: "superadmin" | "jefe" | "trabajador";
+  rango_mecanica?: RangoMecanicaKey | null;
   permisos: string[];
   debe_cambiar_password: boolean;
   discord_id?: string | null;
@@ -51,6 +59,7 @@ export function AdminUsuariosView() {
   const [nuevoNombre, setNuevoNombre] = useState("");
   const [nuevoDiscordId, setNuevoDiscordId] = useState("");
   const [nuevoRol, setNuevoRol] = useState<"trabajador" | "jefe" | "superadmin">("trabajador");
+  const [nuevoRangoMecanica, setNuevoRangoMecanica] = useState<string>("mecanico_aprendiz");
   const [nuevosPermisos, setNuevosPermisos] = useState<string[]>([]);
   const [canalSeleccionado, setCanalSeleccionado] = useState<string>("");
   const [guardando, setGuardando] = useState(false);
@@ -62,6 +71,7 @@ export function AdminUsuariosView() {
   const [editDiscordId, setEditDiscordId] = useState("");
   const [editCanalSeleccionado, setEditCanalSeleccionado] = useState("");
   const [editRol, setEditRol] = useState<"trabajador" | "jefe" | "superadmin">("trabajador");
+  const [editRangoMecanica, setEditRangoMecanica] = useState<string>("");
   const [editPermisos, setEditPermisos] = useState<string[]>([]);
   const [editPassword, setEditPassword] = useState("");
   const [editDebeCambiarPassword, setEditDebeCambiarPassword] = useState(false);
@@ -154,6 +164,7 @@ export function AdminUsuariosView() {
           username: nuevoUsername.trim(),
           password: nuevoPassword,
           rol: nuevoRol,
+          rango_mecanica: nuevoRangoMecanica || null,
           permisos: nuevosPermisos,
           nombre: nuevoNombre.trim() || null,
           discord_id: nuevoDiscordId.trim() || null,
@@ -171,6 +182,7 @@ export function AdminUsuariosView() {
       setNuevoDiscordId("");
       setCanalSeleccionado("");
       setNuevoRol("trabajador");
+      setNuevoRangoMecanica("mecanico_aprendiz");
       setNuevosPermisos([]);
       setMensajeExito("¡Usuario creado exitosamente!");
       setTimeout(() => setMensajeExito(null), 4000);
@@ -190,6 +202,7 @@ export function AdminUsuariosView() {
     setEditDiscordId(u.discord_id || "");
     setEditCanalSeleccionado(u.discord_id || "");
     setEditRol(u.rol);
+    setEditRangoMecanica(u.rango_mecanica || "");
     setEditPermisos([...u.permisos]);
     setEditPassword("");
     setEditDebeCambiarPassword(Boolean(u.debe_cambiar_password));
@@ -251,6 +264,7 @@ export function AdminUsuariosView() {
           nombre: editNombre.trim() || null,
           discord_id: editDiscordId.trim() || null,
           rol: editRol,
+          rango_mecanica: editRangoMecanica || null,
           permisos: editPermisos,
           password: editPassword.trim() || undefined,
           debe_cambiar_password: editDebeCambiarPassword,
@@ -429,12 +443,34 @@ export function AdminUsuariosView() {
                   const nextRol = e.target.value as "trabajador" | "jefe" | "superadmin";
                   setNuevoRol(nextRol);
                   if (nextRol === "trabajador") setNuevosPermisos([]);
+                  if (nextRol === "jefe" || nextRol === "superadmin") {
+                    setNuevoRangoMecanica("enc_mecanica");
+                  }
                 }}
                 className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3 py-2 text-xs font-semibold text-slate-200 outline-none transition focus:border-amber-500"
               >
                 <option value="trabajador">Trabajador / Miembro (Bitácora Personal)</option>
                 <option value="jefe">Jefe de Área (Oficial)</option>
                 <option value="superadmin">Mesa Directiva (Superadmin)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                <FontAwesomeIcon icon={faWrench} className="h-3 w-3" />
+                <span>Nivel / Rango en Mecánica (Sueldo y %)</span>
+              </label>
+              <select
+                value={nuevoRangoMecanica}
+                onChange={(e) => setNuevoRangoMecanica(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-amber-500/30 bg-black/70 px-3 py-2 text-xs font-semibold text-amber-200 outline-none transition focus:border-amber-500"
+              >
+                <option value="">— Sin rango específico (por defecto según rol) —</option>
+                {RANGOS_MECANICA_LISTA.map((r) => (
+                  <option key={r.key} value={r.key}>
+                    {r.nombre} — Base ${r.sueldo_base.toLocaleString("es-CL")} · {Math.round(r.comision * 100)}%
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -555,6 +591,14 @@ export function AdminUsuariosView() {
                           >
                             {u.rol}
                           </span>
+                          {esRangoMecanicaValido(u.rango_mecanica) && (
+                            <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-purple-300 border border-purple-500/30 flex items-center gap-1">
+                              <FontAwesomeIcon icon={faWrench} className="h-2.5 w-2.5" />
+                              <span>
+                                {RANGOS_MECANICA[u.rango_mecanica].nombre} ({Math.round(RANGOS_MECANICA[u.rango_mecanica].comision * 100)}%)
+                              </span>
+                            </span>
+                          )}
                         </div>
 
                         {/* Canal de Discord Vinculado */}
@@ -744,6 +788,26 @@ export function AdminUsuariosView() {
                   <option value="trabajador">Trabajador / Miembro (Bitácora Personal)</option>
                   <option value="jefe">Jefe de Área (Oficial)</option>
                   <option value="superadmin">Mesa Directiva (Superadmin)</option>
+                </select>
+              </div>
+
+              {/* Nivel / Rango de Mecánica */}
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                  <FontAwesomeIcon icon={faWrench} className="h-3 w-3" />
+                  <span>Nivel / Rango en Mecánica (Sueldo Base y %)</span>
+                </label>
+                <select
+                  value={editRangoMecanica}
+                  onChange={(e) => setEditRangoMecanica(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-amber-500/30 bg-black/70 px-3 py-2 text-xs font-semibold text-amber-200 outline-none transition focus:border-amber-500"
+                >
+                  <option value="">— Sin rango específico (por defecto según rol) —</option>
+                  {RANGOS_MECANICA_LISTA.map((r) => (
+                    <option key={r.key} value={r.key}>
+                      {r.nombre} — Base ${r.sueldo_base.toLocaleString("es-CL")} · {Math.round(r.comision * 100)}%
+                    </option>
+                  ))}
                 </select>
               </div>
 

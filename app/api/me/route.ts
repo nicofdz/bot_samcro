@@ -108,10 +108,11 @@ export async function PUT(request: Request) {
       nombre: string | null;
       avatar_url: string | null;
       rol: "superadmin" | "jefe" | "trabajador";
+      rango_mecanica: string | null;
       permisos: string;
       debe_cambiar_password: number;
       discord_id: string | null;
-    }>("SELECT username, nombre, avatar_url, rol, permisos, debe_cambiar_password, discord_id FROM usuarios WHERE username = $1", [
+    }>("SELECT username, nombre, avatar_url, rol, rango_mecanica, permisos, debe_cambiar_password, discord_id FROM usuarios WHERE username = $1", [
       usernameFinal,
     ]);
 
@@ -131,6 +132,7 @@ export async function PUT(request: Request) {
       nombre: updated.nombre,
       avatar_url: updated.avatar_url,
       rol: updated.rol,
+      rango_mecanica: updated.rango_mecanica || null,
       permisos,
       debe_cambiar_password: Boolean(updated.debe_cambiar_password),
       discord_id: updated.discord_id || null,

@@ -91,8 +91,9 @@ export async function GET(request: Request) {
         nombre: string | null;
         discord_id: string | null;
         rol: string;
+        rango_mecanica: string | null;
         avatar_url: string | null;
-      }>("SELECT username, nombre, discord_id, rol, avatar_url FROM usuarios"),
+      }>("SELECT username, nombre, discord_id, rol, rango_mecanica, avatar_url FROM usuarios"),
       obtenerTrabajadorSemana(offset).catch((errRank) => {
         console.warn("Aviso al calcular ranking de trabajador de la semana:", errRank);
         return null;
@@ -121,20 +122,24 @@ export async function GET(request: Request) {
       trabajadoresActivos[c.discord_id] = { nombre: c.nombre, avatar_url: c.avatar_url || null };
     }
 
-    const usuariosDb: Record<string, { rol: string; avatar_url?: string | null }> = {};
+    const usuariosDb: Record<string, { rol: string; avatar_url?: string | null; rango_mecanica?: string | null }> = {};
     for (const u of usuarios) {
       const rol = u.rol;
       const avatar_url = u.avatar_url || null;
+      const rango_mecanica = u.rango_mecanica || null;
       const asignar = (clave: string) => {
         const actual = usuariosDb[clave];
         if (!actual) {
-          usuariosDb[clave] = { rol, avatar_url };
+          usuariosDb[clave] = { rol, avatar_url, rango_mecanica };
         } else {
           if (actual.rol === "trabajador" || (actual.rol === "jefe" && rol === "superadmin")) {
             actual.rol = rol;
           }
           if (!actual.avatar_url && avatar_url) {
             actual.avatar_url = avatar_url;
+          }
+          if (!actual.rango_mecanica && rango_mecanica) {
+            actual.rango_mecanica = rango_mecanica;
           }
         }
       };

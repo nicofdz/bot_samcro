@@ -2,12 +2,14 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 import { query, queryOne, ensurePerfilColumns } from "./db";
 import { esTrabajadorDeLaSemanaVigente } from "./trabajadorSemana";
+import { RangoMecanicaKey } from "./config";
 
 export interface UserSession {
   username: string;
   nombre?: string | null;
   avatar_url?: string | null;
   rol: "superadmin" | "jefe" | "trabajador";
+  rango_mecanica?: RangoMecanicaKey | null;
   permisos: string[];
   debe_cambiar_password: boolean;
   discord_id?: string | null;
@@ -56,10 +58,11 @@ export async function getCurrentUser(options?: {
       nombre: string | null;
       avatar_url: string | null;
       rol: "superadmin" | "jefe" | "trabajador";
+      rango_mecanica: RangoMecanicaKey | null;
       permisos: string;
       debe_cambiar_password: number;
       discord_id: string | null;
-    }>("SELECT username, nombre, avatar_url, rol, permisos, debe_cambiar_password, discord_id FROM usuarios WHERE username = $1", [
+    }>("SELECT username, nombre, avatar_url, rol, rango_mecanica, permisos, debe_cambiar_password, discord_id FROM usuarios WHERE username = $1", [
       session.username,
     ]);
 
@@ -88,6 +91,7 @@ export async function getCurrentUser(options?: {
       nombre: user.nombre || null,
       avatar_url: user.avatar_url || null,
       rol: user.rol,
+      rango_mecanica: user.rango_mecanica || null,
       permisos,
       debe_cambiar_password: Boolean(user.debe_cambiar_password),
       discord_id: user.discord_id || null,

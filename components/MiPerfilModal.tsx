@@ -2,7 +2,7 @@
 
 import React, { useState, useRef } from "react";
 import { UserSession } from "@/lib/auth";
-import { SECCIONES } from "@/lib/config";
+import { SECCIONES, obtenerConfigRangoMecanica } from "@/lib/config";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faXmark,
@@ -353,6 +353,20 @@ export function MiPerfilModal({
                   ? "Jefe de Área // Oficial"
                   : "Miembro / Trabajador"}
               </span>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                Nivel en Mecánica
+              </span>
+              {(() => {
+                const cfg = obtenerConfigRangoMecanica(user.rango_mecanica, user.rol);
+                return (
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-purple-500/15 px-2 py-0.5 text-[10px] font-black text-purple-300 border border-purple-500/30 uppercase">
+                    {cfg.nombre} · ${cfg.sueldo_base.toLocaleString("es-CL")} / {Math.round(cfg.comision * 100)}%
+                  </span>
+                );
+              })()}
             </div>
 
             <div>

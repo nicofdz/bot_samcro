@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, hashPassword } from "@/lib/auth";
-import { query, queryOne, isPostgres } from "@/lib/db";
+import { query, queryOne, ensurePerfilColumns } from "@/lib/db";
+import { esRangoMecanicaValido } from "@/lib/config";
 
 export async function PUT(
   request: Request,
@@ -11,6 +12,8 @@ export async function PUT(
     if (!user || user.rol !== "superadmin") {
       return NextResponse.json({ error: "No autorizado" }, { status: 403 });
     }
+
+    await ensurePerfilColumns();
 
     const { username } = await context.params;
     const body = await request.json();
@@ -27,6 +30,7 @@ export async function PUT(
         : Array.isArray(body.permisos)
         ? body.permisos.filter((p: unknown): p is string => typeof p === "string")
         : [];
+    const rangoMecanica = esRangoMecanicaValido(body.rango_mecanica) ? body.rango_mecanica : null;
     const password = typeof body.password === "string" ? body.password.trim() : "";
     const nombre = typeof body.nombre === "string" ? body.nombre.trim() : null;
     const discord_id = typeof body.discord_id === "string" ? body.discord_id.trim() : null;
@@ -75,17 +79,17 @@ export async function PUT(
       const passwordHash = hashPassword(password);
       await query(
         `UPDATE usuarios
-         SET rol = $1, permisos = $2, password_hash = $3, debe_cambiar_password = $4,
-             nombre = $5, discord_id = $6
-         WHERE username = $7`,
-        [rol, JSON.stringify(permisos), passwordHash, debeCambiarPassword, nombre, discord_id, usernameFinal]
+         SET rol = $1, rango_mecanica = $2, permisos = $3, password_hash = $4, debe_cambiar_password = $5,
+             nombre = $6, discord_id = $7
+         WHERE username = $8`,
+        [rol, rangoMecanica, JSON.stringify(permisos), passwordHash, debeCambiarPassword, nombre, discord_id, usernameFinal]
       );
     } else {
       await query(
         `UPDATE usuarios
-         SET rol = $1, permisos = $2, nombre = $3, discord_id = $4
-         WHERE username = $5`,
-        [rol, JSON.stringify(permisos), nombre, discord_id, usernameFinal]
+         SET rol = $1, rango_mecanica = $2, permisos = $3, nombre = $4, discord_id = $5
+         WHERE username = $6`,
+        [rol, rangoMecanica, JSON.stringify(permisos), nombre, discord_id, usernameFinal]
       );
     }
 

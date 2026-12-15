@@ -8,6 +8,7 @@ import {
   SUELDO_BASE_TRABAJADOR,
   SUELDO_BASE_JEFE,
   HORAS_MINIMAS_SUELDO_BASE,
+  obtenerConfigRangoMecanica,
 } from "@/lib/config";
 
 export async function GET(request: Request) {
@@ -96,13 +97,16 @@ export async function GET(request: Request) {
     }
 
     const esJefe = user.rol === "superadmin" || user.rol === "jefe";
+    const rangoMecCfg = obtenerConfigRangoMecanica(user.rango_mecanica, user.rol);
     let pagoHorasTotal = 0;
 
-    // Cálculo de sueldo base / horas por sección según configuración
+    // Cálculo de sueldo base / horas por sección según configuración y rango de Mecánica
     for (const [seccionKey, seccionCfg] of Object.entries(SECCIONES)) {
       const horasSeccion = horasPorSeccion[seccionKey] || 0;
       if (horasSeccion > 0) {
-        if (esJefe) {
+        if (seccionKey === "mecanica") {
+          pagoHorasTotal += horasSeccion >= HORAS_MINIMAS_SUELDO_BASE ? rangoMecCfg.sueldo_base : 0;
+        } else if (esJefe) {
           pagoHorasTotal += horasSeccion >= HORAS_MINIMAS_SUELDO_BASE ? SUELDO_BASE_JEFE : 0;
         } else if (seccionCfg.usa_sueldo_base) {
           pagoHorasTotal += horasSeccion >= HORAS_MINIMAS_SUELDO_BASE ? SUELDO_BASE_TRABAJADOR : 0;

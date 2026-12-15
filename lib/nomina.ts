@@ -6,6 +6,9 @@ import {
   DIA_CIERRE_SEMANA,
   HORA_CIERRE_SEMANA,
   ZONA_HORARIA,
+  RANGOS_MECANICA,
+  esRangoMecanicaValido,
+  obtenerConfigRangoMecanica,
 } from "./config";
 import { query } from "./db";
 
@@ -155,6 +158,7 @@ export interface TrabajadorNomina {
   comisiones: number;
   total: number;
   esJefe: boolean;
+  rangoMecanica?: string | null;
   pagado: boolean;
   pagado_por?: string | null;
   discord_id?: string;
@@ -168,7 +172,7 @@ export async function calcularNominaParaSeccion(
   finUtcIso: string,
   checklist: Record<string, { pagado_por?: string }>,
   trabajadoresActivos: Record<string, { nombre: string; avatar_url?: string | null }>,
-  usuariosDb: Record<string, { rol: string; avatar_url?: string | null }>,
+  usuariosDb: Record<string, { rol: string; avatar_url?: string | null; rango_mecanica?: string | null }>,
   campeonSemanaNombre?: string | null
 ): Promise<TrabajadorNomina[]> {
   const seccionCfg = SECCIONES[seccionKey];
@@ -245,9 +249,15 @@ export async function calcularNominaParaSeccion(
     const userDb = usuariosDb[datos.nombre.toLowerCase().trim()] || usuariosDb[did];
     const esJefe = userDb?.rol === "superadmin" || userDb?.rol === "jefe";
     const avatarUrl = userDb?.avatar_url || trabajadoresActivos[did]?.avatar_url || null;
+    const rangoMecCfg = obtenerConfigRangoMecanica(userDb?.rango_mecanica, userDb?.rol);
+    const rangoMecanicaVisible = esRangoMecanicaValido(userDb?.rango_mecanica)
+      ? RANGOS_MECANICA[userDb!.rango_mecanica!].nombre
+      : null;
 
     let pagoHoras = 0;
-    if (esJefe) {
+    if (seccionKey === "mecanica") {
+      pagoHoras = datos.horas >= HORAS_MINIMAS_SUELDO_BASE ? rangoMecCfg.sueldo_base : 0;
+    } else if (esJefe) {
       pagoHoras = datos.horas >= HORAS_MINIMAS_SUELDO_BASE ? SUELDO_BASE_JEFE : 0;
     } else if (seccionCfg.usa_sueldo_base) {
       pagoHoras = datos.horas >= HORAS_MINIMAS_SUELDO_BASE ? SUELDO_BASE_TRABAJADOR : 0;
@@ -276,6 +286,7 @@ export async function calcularNominaParaSeccion(
       comisiones,
       total,
       esJefe,
+      rangoMecanica: rangoMecanicaVisible,
       pagado: Boolean(pagoInfo),
       pagado_por: pagoInfo?.pagado_por || null,
       discord_id: did,

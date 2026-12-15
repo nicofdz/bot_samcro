@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { resolverIdentidadTrabajador } from "@/lib/trabajadores";
 import { query } from "@/lib/db";
-import { SECCIONES, PORCENTAJES_JEFE } from "@/lib/config";
+import { SECCIONES, obtenerPorcentajeComision } from "@/lib/config";
 
 export async function POST(request: Request) {
   try {
@@ -55,11 +55,8 @@ export async function POST(request: Request) {
 
     const trabajador = await resolverIdentidadTrabajador(user);
 
-    // Calcular comisión según rango y sección
-    const esJefe = user.rol === "superadmin" || user.rol === "jefe";
-    const pct = esJefe
-      ? (PORCENTAJES_JEFE[seccion] ?? SECCIONES[seccion].comision_servicio)
-      : SECCIONES[seccion].comision_servicio;
+    // Calcular comisión según rango de Mecánica / rol y sección
+    const pct = obtenerPorcentajeComision(seccion, user.rol, user.rango_mecanica);
 
     const comision = Math.round(monto * pct);
     const ahoraIso = new Date().toISOString();

@@ -193,6 +193,7 @@ export default function DashboardPage() {
             comisiones: 0,
             total: 0,
             esJefe: t.esJefe,
+            rangoMecanica: t.rangoMecanica || null,
             pagado: true,
             discord_id: t.discord_id,
             avatar_url: t.avatar_url || null,
@@ -202,6 +203,9 @@ export default function DashboardPage() {
         } else {
           if (!mapa[t.nombre].avatar_url && t.avatar_url) {
             mapa[t.nombre].avatar_url = t.avatar_url;
+          }
+          if (!mapa[t.nombre].rangoMecanica && t.rangoMecanica) {
+            mapa[t.nombre].rangoMecanica = t.rangoMecanica;
           }
           if (t.esTrabajadorSemana) {
             mapa[t.nombre].esTrabajadorSemana = true;

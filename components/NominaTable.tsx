@@ -218,6 +218,11 @@ export function NominaTable({
                                 <span>TOP SEMANA</span>
                               </span>
                             )}
+                            {t.rangoMecanica && (
+                              <span className="rounded-md bg-purple-500/15 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-purple-300 border border-purple-500/30">
+                                {t.rangoMecanica}
+                              </span>
+                            )}
                             {t.esJefe && (
                               <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-amber-400 border border-amber-500/30">
                                 OFICIAL

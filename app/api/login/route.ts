@@ -21,6 +21,7 @@ export async function POST(request: Request) {
       avatar_url?: string | null;
       password_hash: string;
       rol: string;
+      rango_mecanica?: string | null;
       permisos: string;
       debe_cambiar_password: number;
     }>("SELECT * FROM usuarios WHERE LOWER(username) = LOWER($1)", [username]);
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
       nombre: user.nombre || null,
       avatar_url: user.avatar_url || null,
       rol: user.rol,
+      rango_mecanica: user.rango_mecanica || null,
       permisos,
       debe_cambiar_password: Boolean(user.debe_cambiar_password),
     });

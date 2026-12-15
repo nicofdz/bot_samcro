@@ -440,7 +440,7 @@ export function DetallesModal({
               </div>
               <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
                 <span>Aplicar % rápido al cobro:</span>
-                {[0.1, 0.3, 0.35, 0.4, 0.5].map((pct) => (
+                {[0.1, 0.3, 0.35, 0.4, 0.45, 0.5].map((pct) => (
                   <button
                     key={pct}
                     type="button"

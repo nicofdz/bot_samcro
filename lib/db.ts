@@ -123,7 +123,8 @@ export async function ensurePerfilColumns(): Promise<void> {
           creado_en TEXT NOT NULL,
           nombre TEXT,
           avatar_url TEXT,
-          discord_id TEXT
+          discord_id TEXT,
+          rango_mecanica TEXT
         );
         CREATE TABLE IF NOT EXISTS sesiones (
           session_id TEXT PRIMARY KEY,
@@ -133,6 +134,7 @@ export async function ensurePerfilColumns(): Promise<void> {
         ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS nombre TEXT;
         ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS avatar_url TEXT;
         ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS discord_id TEXT;
+        ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS rango_mecanica TEXT;
         CREATE TABLE IF NOT EXISTS canales_trabajador (
           discord_id TEXT PRIMARY KEY,
           nombre TEXT NOT NULL,
@@ -204,7 +206,8 @@ export async function ensurePerfilColumns(): Promise<void> {
               creado_en TEXT NOT NULL,
               nombre TEXT,
               avatar_url TEXT,
-              discord_id TEXT
+              discord_id TEXT,
+              rango_mecanica TEXT
             );
             CREATE TABLE IF NOT EXISTS sesiones (
               session_id TEXT PRIMARY KEY,
@@ -221,6 +224,9 @@ export async function ensurePerfilColumns(): Promise<void> {
         } catch {}
         try {
           db.exec("ALTER TABLE usuarios ADD COLUMN discord_id TEXT;");
+        } catch {}
+        try {
+          db.exec("ALTER TABLE usuarios ADD COLUMN rango_mecanica TEXT;");
         } catch {}
         try {
           db.exec(`
