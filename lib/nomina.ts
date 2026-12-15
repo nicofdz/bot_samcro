@@ -151,6 +151,7 @@ export interface TrabajadorNomina {
   horas: number;
   pagoHoras: number;
   nServicios: number;
+  ventas: number;
   comisiones: number;
   total: number;
   esJefe: boolean;
@@ -254,6 +255,7 @@ export async function calcularNominaParaSeccion(
       pagoHoras = Math.round(datos.horas * (seccionCfg.tarifa_hora || 0));
     }
 
+    const ventas = Math.round(datos.montoServicios * 100) / 100;
     const comisiones = Math.round(datos.pagoComisiones * 100) / 100;
     const total = Math.round((pagoHoras + comisiones) * 100) / 100;
 
@@ -270,6 +272,7 @@ export async function calcularNominaParaSeccion(
       horas: Math.round(datos.horas * 100) / 100,
       pagoHoras,
       nServicios: datos.nServicios,
+      ventas,
       comisiones,
       total,
       esJefe,

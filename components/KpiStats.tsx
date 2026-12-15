@@ -8,7 +8,7 @@ import {
   faCircleCheck,
   faClock,
   faWrench,
-  faUsers,
+  faVault,
 } from "@fortawesome/free-solid-svg-icons";
 
 interface KpiStatsProps {
@@ -22,6 +22,8 @@ export function formatPeso(n: number): string {
 
 export function KpiStats({ trabajadores, turnosActivosCount }: KpiStatsProps) {
   const totalPagar = trabajadores.reduce((sum, t) => sum + (t.total || 0), 0);
+  const totalVentas = trabajadores.reduce((sum, t) => sum + (t.ventas || 0), 0);
+  const cajaNetaClub = totalVentas - totalPagar;
   const totalHoras = trabajadores.reduce((sum, t) => sum + (t.horas || 0), 0);
   const totalServicios = trabajadores.reduce((sum, t) => sum + (t.nServicios || 0), 0);
   const totalConPago = trabajadores.filter((t) => t.total > 0).length;
@@ -29,7 +31,25 @@ export function KpiStats({ trabajadores, turnosActivosCount }: KpiStatsProps) {
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      {/* 1. Total a Pagar - Tarjeta Dorada SAMCRO */}
+      {/* 1. Caja Neta Club + Ventas Brutas */}
+      <div className="samcro-card rounded-2xl p-4 border border-emerald-500/30 transition-all duration-300 hover:-translate-y-1">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400/90">
+            Caja Neta Club
+          </span>
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shadow-inner">
+            <FontAwesomeIcon icon={faVault} className="h-3.5 w-3.5" />
+          </div>
+        </div>
+        <p className={`mt-2 text-2xl font-black tracking-tight drop-shadow-md ${cajaNetaClub >= 0 ? "text-emerald-300" : "text-red-400"}`}>
+          {formatPeso(cajaNetaClub)}
+        </p>
+        <div className="mt-1 flex items-center justify-between text-[11px] font-semibold text-slate-400">
+          <span>Ventas: {formatPeso(totalVentas)}</span>
+        </div>
+      </div>
+
+      {/* 2. Total a Pagar - Tarjeta Dorada SAMCRO */}
       <div className="samcro-card rounded-2xl p-4 border border-amber-500/30 transition-all duration-300 hover:-translate-y-1">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-black uppercase tracking-widest text-amber-400/90">
@@ -48,7 +68,7 @@ export function KpiStats({ trabajadores, turnosActivosCount }: KpiStatsProps) {
         </div>
       </div>
 
-      {/* 2. Progreso de Pagos */}
+      {/* 3. Progreso de Pagos */}
       <div className="samcro-card rounded-2xl p-4 transition-all duration-300 hover:-translate-y-1">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400/90">
@@ -68,7 +88,7 @@ export function KpiStats({ trabajadores, turnosActivosCount }: KpiStatsProps) {
         </div>
       </div>
 
-      {/* 3. Horas Turnos */}
+      {/* 4. Horas Turnos */}
       <div className="samcro-card rounded-2xl p-4 transition-all duration-300 hover:-translate-y-1">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-black uppercase tracking-widest text-sky-400/90">
@@ -83,45 +103,27 @@ export function KpiStats({ trabajadores, turnosActivosCount }: KpiStatsProps) {
         </p>
         <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
           <span className="flex items-center gap-1.5 font-semibold">
-            <span className={`h-1.5 w-1.5 rounded-full ${turnosActivosCount > 0 ? 'bg-emerald-400 animate-ping' : 'bg-slate-500'}`} />
+            <span className={`h-1.5 w-1.5 rounded-full ${turnosActivosCount > 0 ? "bg-emerald-400 animate-ping" : "bg-slate-500"}`} />
             {turnosActivosCount} en vivo ahora
           </span>
         </div>
       </div>
 
-      {/* 4. Servicios & Ventas */}
-      <div className="samcro-card rounded-2xl p-4 transition-all duration-300 hover:-translate-y-1">
+      {/* 5. Servicios & Plantilla */}
+      <div className="col-span-2 sm:col-span-1 samcro-card rounded-2xl p-4 transition-all duration-300 hover:-translate-y-1">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-black uppercase tracking-widest text-purple-400/90">
-            Trabajos / Ventas
+            Trabajos / Plantilla
           </span>
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-500/15 text-purple-400 border border-purple-500/25">
             <FontAwesomeIcon icon={faWrench} className="h-3.5 w-3.5" />
           </div>
         </div>
         <p className="mt-2 text-2xl font-black tracking-tight text-purple-300">
-          {totalServicios}
+          {totalServicios} <span className="text-xs font-bold text-slate-400">trabajos</span>
         </p>
         <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
-          <span className="font-semibold">Fotos & comisiones</span>
-        </div>
-      </div>
-
-      {/* 5. Nómina Registrada */}
-      <div className="col-span-2 sm:col-span-1 samcro-card rounded-2xl p-4 transition-all duration-300 hover:-translate-y-1">
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-black uppercase tracking-widest text-slate-300">
-            Plantilla SAMCRO
-          </span>
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-slate-300 border border-white/10">
-            <FontAwesomeIcon icon={faUsers} className="h-3.5 w-3.5" />
-          </div>
-        </div>
-        <p className="mt-2 text-2xl font-black tracking-tight text-slate-100">
-          {trabajadores.length} <span className="text-xs font-bold text-slate-400">miembros</span>
-        </p>
-        <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
-          <span className="font-semibold">Bitácoras vinculadas</span>
+          <span className="font-semibold">{trabajadores.length} miembros en nómina</span>
         </div>
       </div>
     </div>

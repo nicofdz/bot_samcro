@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { TrabajadorNomina } from "@/lib/nomina";
 import { formatPeso } from "./KpiStats";
+import { ExportarReporteModal } from "./ExportarReporteModal";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faFire,
@@ -11,6 +12,7 @@ import {
   faHourglassHalf,
   faEye,
   faCrown,
+  faPaperPlane,
 } from "@fortawesome/free-solid-svg-icons";
 
 interface NominaTableProps {
@@ -31,11 +33,21 @@ export function NominaTable({
   onTogglePagado,
 }: NominaTableProps) {
   const [busqueda, setBusqueda] = useState("");
+  const [filtroEstado, setFiltroEstado] = useState<"todos" | "activos" | "pendientes" | "sin_actividad">("todos");
+  const [mostrarExportar, setMostrarExportar] = useState(false);
   const [guardando, setGuardando] = useState<Record<string, boolean>>({});
 
-  const filtrados = trabajadores.filter((t) =>
-    t.nombre.toLowerCase().includes(busqueda.toLowerCase())
-  );
+  const countActivos = trabajadores.filter((t) => t.total > 0 || t.horas > 0 || t.nServicios > 0).length;
+  const countPendientes = trabajadores.filter((t) => t.total > 0 && !t.pagado).length;
+  const countSinActividad = trabajadores.filter((t) => t.total === 0 && t.nServicios === 0).length;
+
+  const filtrados = trabajadores.filter((t) => {
+    if (!t.nombre.toLowerCase().includes(busqueda.toLowerCase())) return false;
+    if (filtroEstado === "activos") return t.total > 0 || t.horas > 0 || t.nServicios > 0;
+    if (filtroEstado === "pendientes") return t.total > 0 && !t.pagado;
+    if (filtroEstado === "sin_actividad") return t.total === 0 && t.nServicios === 0;
+    return true;
+  });
 
   const handleCheckboxClick = async (nombre: string, estadoActual: boolean) => {
     if (guardando[nombre]) return;
@@ -50,34 +62,72 @@ export function NominaTable({
   return (
     <div className="samcro-panel overflow-hidden rounded-2xl border border-white/10 shadow-2xl">
       {/* Header del libro de nómina */}
-      <div className="flex flex-col gap-3 border-b border-white/10 bg-[#0d0f15]/90 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/30">
-            <FontAwesomeIcon icon={faFire} className="h-4 w-4" />
+      <div className="flex flex-col gap-3 border-b border-white/10 bg-[#0d0f15]/90 p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/30">
+              <FontAwesomeIcon icon={faFire} className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-sm sm:text-base font-black tracking-wide text-slate-100 uppercase">
+                {seccionNombre}
+              </h2>
+              <p className="text-xs text-slate-400 font-medium">
+                Mostrando {filtrados.length} de {trabajadores.length}{" "}
+                {trabajadores.length === 1 ? "miembro" : "miembros registrados"}
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-sm sm:text-base font-black tracking-wide text-slate-100 uppercase">
-              {seccionNombre}
-            </h2>
-            <p className="text-xs text-slate-400 font-medium">
-              {filtrados.length} {filtrados.length === 1 ? "miembro registrado" : "miembros registrados en bitácora"}
-            </p>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Buscador táctico */}
+            <div className="relative flex-1 sm:flex-initial">
+              <FontAwesomeIcon
+                icon={faMagnifyingGlass}
+                className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
+              />
+              <input
+                type="text"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar miembro..."
+                className="w-full rounded-xl border border-white/10 bg-black/60 py-2 pl-10 pr-4 text-xs font-semibold text-slate-200 outline-none transition placeholder:text-slate-500 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 sm:w-60"
+              />
+            </div>
+
+            {/* Botón Reporte Discord / CSV */}
+            <button
+              type="button"
+              onClick={() => setMostrarExportar(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-black uppercase tracking-wider text-amber-300 hover:bg-amber-500/25 hover:border-amber-400 transition cursor-pointer shadow-sm"
+            >
+              <FontAwesomeIcon icon={faPaperPlane} className="h-3.5 w-3.5 text-amber-400" />
+              <span>Reporte Discord / CSV</span>
+            </button>
           </div>
         </div>
 
-        {/* Buscador táctico */}
-        <div className="relative">
-          <FontAwesomeIcon
-            icon={faMagnifyingGlass}
-            className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
-          />
-          <input
-            type="text"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar miembro..."
-            className="w-full rounded-xl border border-white/10 bg-black/60 py-2 pl-10 pr-4 text-xs font-semibold text-slate-200 outline-none transition placeholder:text-slate-500 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 sm:w-72"
-          />
+        {/* Filtros rápidos de actividad y pagos */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          {[
+            { id: "todos", label: `Todos (${trabajadores.length})` },
+            { id: "activos", label: `Con actividad (${countActivos})` },
+            { id: "pendientes", label: `Pendientes de pago (${countPendientes})` },
+            { id: "sin_actividad", label: `En $0 (${countSinActividad})` },
+          ].map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFiltroEstado(f.id as any)}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer border ${
+                filtroEstado === f.id
+                  ? "border-amber-500/60 bg-amber-500/20 text-amber-200"
+                  : "border-white/10 bg-black/40 text-slate-400 hover:text-slate-200 hover:border-white/20"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -284,6 +334,14 @@ export function NominaTable({
           </tbody>
         </table>
       </div>
+      {/* Modal Reporte Discord y CSV */}
+      {mostrarExportar && (
+        <ExportarReporteModal
+          seccionKey={seccionKey}
+          offset={offset}
+          onClose={() => setMostrarExportar(false)}
+        />
+      )}
     </div>
   );
 }

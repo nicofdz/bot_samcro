@@ -28,7 +28,6 @@ import {
   faCircleNotch,
   faGem,
   faClipboardList,
-  faPlus,
 } from "@fortawesome/free-solid-svg-icons";
 
 // Mapeo de iconos Font Awesome por sección
@@ -194,6 +193,7 @@ export default function DashboardPage() {
             horas: 0,
             pagoHoras: 0,
             nServicios: 0,
+            ventas: 0,
             comisiones: 0,
             total: 0,
             esJefe: t.esJefe,
@@ -215,6 +215,7 @@ export default function DashboardPage() {
         mapa[t.nombre].horas += t.horas;
         mapa[t.nombre].pagoHoras += t.pagoHoras;
         mapa[t.nombre].nServicios += t.nServicios;
+        mapa[t.nombre].ventas += t.ventas || 0;
         mapa[t.nombre].comisiones += t.comisiones;
         mapa[t.nombre].total += t.total;
         if (t.total > 0) {
@@ -370,50 +371,31 @@ export default function DashboardPage() {
       />
 
       {/* Contenedor Principal */}
-      <main className="mx-auto flex-1 w-full max-w-7xl p-3 sm:p-6 md:p-8 space-y-6">
-        {/* Banner de semana estilo Biker Ledger */}
-        <div className="samcro-panel flex flex-col gap-3 rounded-2xl border border-white/10 p-4 sm:flex-row sm:items-center sm:justify-between shadow-xl">
+      <main className="mx-auto flex-1 w-full max-w-7xl p-3 sm:p-5 md:p-6 space-y-4">
+        {/* Banner compacto de periodo */}
+        <div className="samcro-panel flex flex-col gap-2 rounded-2xl border border-white/10 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between shadow-lg">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/30">
-              <FontAwesomeIcon icon={faCalendarCheck} className="h-4 w-4" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/30">
+              <FontAwesomeIcon icon={faCalendarCheck} className="h-3.5 w-3.5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-black uppercase tracking-widest text-amber-400">
-                  Periodo de Liquidación Activo
-                </span>
-                {offset === 0 && (
-                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-black text-emerald-400 border border-emerald-500/30 uppercase tracking-wider">
-                    Semana en curso
-                  </span>
-                )}
-              </div>
-              <p className="text-sm sm:text-base font-extrabold text-slate-100 mt-0.5">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+              <span className="text-[11px] font-black uppercase tracking-widest text-amber-400">
+                Periodo Activo:
+              </span>
+              <span className="text-sm font-extrabold text-slate-100">
                 {datosNomina["_info_semana"]?.rango_texto || "Cargando fechas de cierre..."}
-              </p>
+              </span>
+              {offset === 0 && (
+                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black text-emerald-400 border border-emerald-500/30 uppercase tracking-wider">
+                  Semana en curso
+                </span>
+              )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-            {/* Botón destacado Subir Bitácora */}
-            <button
-              onClick={() => {
-                setTabActiva("bitacora");
-                setTimeout(() => {
-                  const el = document.getElementById("formulario-registro-bitacora");
-                  if (el) el.scrollIntoView({ behavior: "smooth" });
-                }, 50);
-              }}
-              className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 px-4 py-2 text-xs font-black uppercase tracking-wider text-slate-950 shadow-lg shadow-amber-500/20 hover:from-amber-400 hover:to-yellow-400 transition cursor-pointer"
-            >
-              <FontAwesomeIcon icon={faPlus} className="h-3.5 w-3.5" />
-              <span>Subir Mi Bitácora</span>
-            </button>
-
-            <div className="rounded-xl bg-black/60 px-3.5 py-2 border border-white/5 text-xs text-slate-400 text-left sm:text-right">
-              <span>Corte semanal automático: </span>
-              <span className="font-black text-amber-400 block sm:inline">Domingos a las 16:00 hrs</span>
-            </div>
+          <div className="rounded-xl bg-black/50 px-3 py-1.5 border border-white/5 text-[11px] text-slate-400 text-left sm:text-right">
+            <span>Corte automático: </span>
+            <span className="font-black text-amber-400">Domingos 16:00 hrs</span>
           </div>
         </div>
 
@@ -429,40 +411,77 @@ export default function DashboardPage() {
         {tabActiva !== "admin" && (
           <TrabajadorSemanaCard
             offset={offset}
-            onVerDetalles={(nombre) =>
-              setModalDetalle({
-                seccionKey: "_todos",
-                trabajadorNombre: nombre,
-              })
+            onVerDetalles={
+              tienePermisosAreas
+                ? (nombre) =>
+                    setModalDetalle({
+                      seccionKey: "_todos",
+                      trabajadorNombre: nombre,
+                    })
+                : undefined
             }
           />
         )}
 
-        {/* Tabs de Secciones estilo Rocker Patches con Font Awesome */}
-        {tabsDisponibles.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            {tabsDisponibles.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setTabActiva(tab.key)}
-                className={`rocker-tab flex items-center gap-2 whitespace-nowrap rounded-xl px-3 sm:px-3.5 py-2 sm:py-2.5 text-xs font-black uppercase tracking-wider cursor-pointer ${
-                  tabActiva === tab.key ? "rocker-tab-active" : "text-slate-400"
-                }`}
-              >
-                {tab.icon && (
-                  <FontAwesomeIcon
-                    icon={tab.icon}
-                    className={`h-3 w-3 ${tabActiva === tab.key ? "text-amber-300" : "text-slate-400"}`}
-                  />
-                )}
-                <span>{tab.label}</span>
-                {tab.badge && (
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 radar-live" />
-                )}
-              </button>
-            ))}
-          </div>
-        )}
+        {/* Tabs divididas: Áreas de Nómina (izquierda) + Gestión / Herramientas (derecha) */}
+        {tabsDisponibles.length > 0 && (() => {
+          const keysGestion = new Set(["bitacora", "turnos", "admin"]);
+          const tabsAreas = tabsDisponibles.filter((t) => !keysGestion.has(t.key));
+          const tabsGestion = tabsDisponibles.filter((t) => keysGestion.has(t.key));
+
+          return (
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+              {tabsAreas.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {tabsAreas.map((tab) => (
+                    <button
+                      key={tab.key}
+                      onClick={() => setTabActiva(tab.key)}
+                      className={`rocker-tab flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-[11px] font-black uppercase tracking-wider cursor-pointer ${
+                        tabActiva === tab.key ? "rocker-tab-active" : "text-slate-400"
+                      }`}
+                    >
+                      {tab.icon && (
+                        <FontAwesomeIcon
+                          icon={tab.icon}
+                          className={`h-3 w-3 ${tabActiva === tab.key ? "text-amber-300" : "text-slate-400"}`}
+                        />
+                      )}
+                      <span>{tab.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {tabsGestion.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/10 bg-black/40 p-1">
+                  {tabsGestion.map((tab) => (
+                    <button
+                      key={tab.key}
+                      onClick={() => setTabActiva(tab.key)}
+                      className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-[11px] font-black uppercase tracking-wider transition cursor-pointer ${
+                        tabActiva === tab.key
+                          ? "bg-amber-500 text-slate-950 shadow-md shadow-amber-500/25"
+                          : "text-slate-300 hover:bg-white/5 hover:text-white"
+                      }`}
+                    >
+                      {tab.icon && (
+                        <FontAwesomeIcon
+                          icon={tab.icon}
+                          className={`h-3 w-3 ${tabActiva === tab.key ? "text-slate-950" : "text-amber-400/80"}`}
+                        />
+                      )}
+                      <span>{tab.label}</span>
+                      {tab.badge && (
+                        <span className="h-2 w-2 rounded-full bg-emerald-400 radar-live" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Vista según la pestaña activa */}
         {tabActiva === "bitacora" ? (

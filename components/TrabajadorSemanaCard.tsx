@@ -16,9 +16,19 @@ import {
   faEye,
   faCircleNotch,
   faChevronRight,
+  faChevronDown,
+  faChevronUp,
   faCircleInfo,
 } from "@fortawesome/free-solid-svg-icons";
 import { ResumenTrabajadorSemana, MiembroRankingSemana } from "@/lib/trabajadorSemana";
+
+function obtenerIniciales(nombre: string): string {
+  const partes = nombre.trim().split(/\s+/).filter(Boolean);
+  if (partes.length >= 2) {
+    return `${partes[0][0]}${partes[1][0]}`.toUpperCase();
+  }
+  return nombre.trim().slice(0, 2).toUpperCase() || "?";
+}
 
 interface TrabajadorSemanaCardProps {
   offset: number;
@@ -35,8 +45,28 @@ export function TrabajadorSemanaCard({ offset, onVerDetalles }: TrabajadorSemana
   // Modo de visualización: 'vigente' (campeón semana pasada) vs 'carrera' (líder semana actual)
   const [modo, setModo] = useState<"vigente" | "carrera">("vigente");
 
+  // Colapsable (persistido en localStorage para liberar espacio vertical en la tabla)
+  const [colapsado, setColapsado] = useState<boolean>(false);
+
   // Visor de foto ampliada
   const [fotoModal, setFotoModal] = useState<{ url: string; nombre: string } | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("samcro_honor_colapsado");
+      if (saved === "1") setColapsado(true);
+    } catch {}
+  }, []);
+
+  const toggleColapsado = () => {
+    setColapsado((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("samcro_honor_colapsado", next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  };
 
   const cargarDatos = async () => {
     setCargando(true);
@@ -115,39 +145,71 @@ export function TrabajadorSemanaCard({ offset, onVerDetalles }: TrabajadorSemana
             </div>
           </div>
 
-          {/* Toggle entre Campeón Vigente y Líder de la Semana Actual */}
-          {!esHistorico && (
-            <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-black/60 p-1">
-              <button
-                type="button"
-                onClick={() => setModo("vigente")}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1 text-[11px] font-black uppercase tracking-wider transition cursor-pointer ${
-                  modo === "vigente"
-                    ? "bg-amber-500 text-slate-950 shadow-md shadow-amber-500/30"
-                    : "text-slate-400 hover:text-white"
-                }`}
-              >
-                <FontAwesomeIcon icon={faCrown} className="h-3 w-3" />
-                <span>Campeón Vigente</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setModo("carrera")}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1 text-[11px] font-black uppercase tracking-wider transition cursor-pointer ${
-                  modo === "carrera"
-                    ? "bg-amber-500 text-slate-950 shadow-md shadow-amber-500/30"
-                    : "text-slate-400 hover:text-white"
-                }`}
-              >
-                <FontAwesomeIcon icon={faFire} className="h-3 w-3 text-orange-400" />
-                <span>En Carrera (En Vivo)</span>
-              </button>
-            </div>
-          )}
+          {/* Toggle entre Campeón Vigente, Líder Actual y Colapsar */}
+          <div className="flex flex-wrap items-center gap-2">
+            {colapsado && campeon && (
+              <div className="hidden md:flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1">
+                {campeon.avatar_url ? (
+                  <img
+                    src={campeon.avatar_url}
+                    alt={campeon.nombre}
+                    className="h-5 w-5 rounded-full object-cover border border-amber-400/60"
+                  />
+                ) : (
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/20 text-[9px] font-black text-amber-300">
+                    {obtenerIniciales(campeon.nombre)}
+                  </span>
+                )}
+                <span className="text-xs font-black text-white uppercase">{campeon.nombre}</span>
+                <span className="text-[11px] font-bold text-amber-300">
+                  {campeon.puntos.toLocaleString("es-CL")} pts
+                </span>
+              </div>
+            )}
+
+            {!esHistorico && (
+              <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-black/60 p-1">
+                <button
+                  type="button"
+                  onClick={() => setModo("vigente")}
+                  className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-black uppercase tracking-wider transition cursor-pointer ${
+                    modo === "vigente"
+                      ? "bg-amber-500 text-slate-950 shadow-md shadow-amber-500/30"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <FontAwesomeIcon icon={faCrown} className="h-3 w-3" />
+                  <span>Campeón Vigente</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModo("carrera")}
+                  className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-black uppercase tracking-wider transition cursor-pointer ${
+                    modo === "carrera"
+                      ? "bg-amber-500 text-slate-950 shadow-md shadow-amber-500/30"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <FontAwesomeIcon icon={faFire} className="h-3 w-3 text-orange-400" />
+                  <span>En Carrera (En Vivo)</span>
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={toggleColapsado}
+              title={colapsado ? "Expandir Cuadro de Honor" : "Minimizar Cuadro de Honor"}
+              className="flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-black/60 px-2.5 text-[11px] font-bold text-slate-300 hover:border-amber-500/40 hover:text-amber-300 transition cursor-pointer"
+            >
+              <FontAwesomeIcon icon={colapsado ? faChevronDown : faChevronUp} className="h-3 w-3" />
+              <span className="hidden sm:inline">{colapsado ? "Expandir" : "Compactar"}</span>
+            </button>
+          </div>
         </div>
 
-        {/* Contenido Principal: El Trabajador de la Semana */}
-        {!campeon ? (
+        {/* Contenido Principal: El Trabajador de la Semana (ocultable) */}
+        {!colapsado && (!campeon ? (
           <div className="p-8 text-center text-slate-400">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-dashed border-amber-500/40 bg-amber-500/10 text-amber-400">
               <FontAwesomeIcon icon={faTrophy} className="h-6 w-6" />
@@ -179,7 +241,7 @@ export function TrabajadorSemanaCard({ offset, onVerDetalles }: TrabajadorSemana
                     ) : (
                       <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-amber-600/30 to-black text-amber-400">
                         <span className="text-4xl font-black uppercase tracking-widest">
-                          {campeon.nombre.slice(0, 2)}
+                          {obtenerIniciales(campeon.nombre)}
                         </span>
                       </div>
                     )}
@@ -227,14 +289,26 @@ export function TrabajadorSemanaCard({ offset, onVerDetalles }: TrabajadorSemana
               {/* Columna Derecha: DATOS, MÉTRICAS Y PODIO */}
               <div className="col-span-1 lg:col-span-8 flex flex-col justify-between gap-5">
                 <div>
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <h3 className="text-xl sm:text-2xl lg:text-3xl font-black uppercase tracking-tight text-white">
-                      {campeon.nombre}
-                    </h3>
-                    {campeon.username && (
-                      <span className="text-xs sm:text-sm font-bold text-amber-400/90">
-                        @{campeon.username}
-                      </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <h3 className="text-xl sm:text-2xl lg:text-3xl font-black uppercase tracking-tight text-white">
+                        {campeon.nombre}
+                      </h3>
+                      {campeon.username && (
+                        <span className="text-xs sm:text-sm font-bold text-amber-400/90">
+                          @{campeon.username}
+                        </span>
+                      )}
+                    </div>
+                    {onVerDetalles && (
+                      <button
+                        type="button"
+                        onClick={() => onVerDetalles(campeon.nombre)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-amber-300 hover:bg-amber-500/20 transition cursor-pointer"
+                      >
+                        <FontAwesomeIcon icon={faEye} className="h-3 w-3" />
+                        <span>Ver Desglose</span>
+                      </button>
                     )}
                   </div>
                   <p className="mt-1 text-xs text-slate-300 font-medium">
@@ -313,7 +387,12 @@ export function TrabajadorSemanaCard({ offset, onVerDetalles }: TrabajadorSemana
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {podio2 && (
-                        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/40 px-3 py-2">
+                        <div
+                          onClick={() => onVerDetalles && onVerDetalles(podio2.nombre)}
+                          className={`flex items-center justify-between rounded-xl border border-white/10 bg-black/40 px-3 py-2 ${
+                            onVerDetalles ? "cursor-pointer hover:border-amber-500/30 transition" : ""
+                          }`}
+                        >
                           <div className="flex items-center gap-2">
                             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-300 text-slate-950 text-[10px] font-black shadow">
                               2
@@ -327,7 +406,12 @@ export function TrabajadorSemanaCard({ offset, onVerDetalles }: TrabajadorSemana
                       )}
 
                       {podio3 && (
-                        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/40 px-3 py-2">
+                        <div
+                          onClick={() => onVerDetalles && onVerDetalles(podio3.nombre)}
+                          className={`flex items-center justify-between rounded-xl border border-white/10 bg-black/40 px-3 py-2 ${
+                            onVerDetalles ? "cursor-pointer hover:border-amber-500/30 transition" : ""
+                          }`}
+                        >
                           <div className="flex items-center gap-2">
                             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-700 text-white text-[10px] font-black shadow">
                               3
@@ -345,7 +429,7 @@ export function TrabajadorSemanaCard({ offset, onVerDetalles }: TrabajadorSemana
               </div>
             </div>
           </div>
-        )}
+        ))}
       </div>
 
       {/* Modal para ver la foto ampliada en grande */}

@@ -95,25 +95,57 @@ export async function obtenerTrabajadorSemana(offset: number = 0): Promise<Resum
     }
   }
 
-  // 3. Obtener perfiles de usuarios para enriquecer fotos y usernames
-  const usuarios = await query<{
-    username: string;
-    nombre: string | null;
-    avatar_url: string | null;
-    discord_id: string | null;
-  }>("SELECT username, nombre, avatar_url, discord_id FROM usuarios");
+  // 3. Obtener perfiles de usuarios y canales_trabajador para enriquecer fotos y usernames
+  const [usuarios, canales] = await Promise.all([
+    query<{
+      username: string;
+      nombre: string | null;
+      avatar_url: string | null;
+      discord_id: string | null;
+    }>("SELECT username, nombre, avatar_url, discord_id FROM usuarios"),
+    query<{
+      discord_id: string;
+      nombre: string;
+      avatar_url: string | null;
+    }>("SELECT discord_id, nombre, avatar_url FROM canales_trabajador"),
+  ]);
 
-  const usuariosPorDid = new Map<string, { username: string; avatar_url: string | null }>();
-  const usuariosPorNombre = new Map<string, { username: string; avatar_url: string | null }>();
+  const usuariosPorDid = new Map<string, { username: string | null; avatar_url: string | null }>();
+  const usuariosPorNombre = new Map<string, { username: string | null; avatar_url: string | null }>();
+
+  for (const c of canales) {
+    if (c.avatar_url) {
+      if (c.discord_id) {
+        usuariosPorDid.set(c.discord_id.trim(), { username: null, avatar_url: c.avatar_url });
+      }
+      if (c.nombre) {
+        usuariosPorNombre.set(c.nombre.toLowerCase().trim(), { username: null, avatar_url: c.avatar_url });
+      }
+    }
+  }
 
   for (const u of usuarios) {
     if (u.discord_id) {
-      usuariosPorDid.set(u.discord_id.trim(), { username: u.username, avatar_url: u.avatar_url });
+      const prev = usuariosPorDid.get(u.discord_id.trim());
+      usuariosPorDid.set(u.discord_id.trim(), {
+        username: u.username,
+        avatar_url: u.avatar_url || prev?.avatar_url || null,
+      });
     }
     if (u.nombre) {
-      usuariosPorNombre.set(u.nombre.toLowerCase().trim(), { username: u.username, avatar_url: u.avatar_url });
+      const key = u.nombre.toLowerCase().trim();
+      const prev = usuariosPorNombre.get(key);
+      usuariosPorNombre.set(key, {
+        username: u.username,
+        avatar_url: u.avatar_url || prev?.avatar_url || null,
+      });
     }
-    usuariosPorNombre.set(u.username.toLowerCase().trim(), { username: u.username, avatar_url: u.avatar_url });
+    const uKey = u.username.toLowerCase().trim();
+    const prevU = usuariosPorNombre.get(uKey);
+    usuariosPorNombre.set(uKey, {
+      username: u.username,
+      avatar_url: u.avatar_url || prevU?.avatar_url || null,
+    });
   }
 
   // 4. Armar lista con puntuación
