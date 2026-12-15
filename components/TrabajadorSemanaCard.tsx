@@ -32,10 +32,15 @@ function obtenerIniciales(nombre: string): string {
 
 interface TrabajadorSemanaCardProps {
   offset: number;
+  siempreExpandido?: boolean;
   onVerDetalles?: (nombre: string) => void;
 }
 
-export function TrabajadorSemanaCard({ offset, onVerDetalles }: TrabajadorSemanaCardProps) {
+export function TrabajadorSemanaCard({
+  offset,
+  siempreExpandido = false,
+  onVerDetalles,
+}: TrabajadorSemanaCardProps) {
   const [datosPeriodo, setDatosPeriodo] = useState<ResumenTrabajadorSemana | null>(null);
   const [campeonVigente, setCampeonVigente] = useState<ResumenTrabajadorSemana | null>(null);
   const [liderActual, setLiderActual] = useState<ResumenTrabajadorSemana | null>(null);
@@ -196,20 +201,22 @@ export function TrabajadorSemanaCard({ offset, onVerDetalles }: TrabajadorSemana
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={toggleColapsado}
-              title={colapsado ? "Expandir Cuadro de Honor" : "Minimizar Cuadro de Honor"}
-              className="flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-black/60 px-2.5 text-[11px] font-bold text-slate-300 hover:border-amber-500/40 hover:text-amber-300 transition cursor-pointer"
-            >
-              <FontAwesomeIcon icon={colapsado ? faChevronDown : faChevronUp} className="h-3 w-3" />
-              <span className="hidden sm:inline">{colapsado ? "Expandir" : "Compactar"}</span>
-            </button>
+            {!siempreExpandido && (
+              <button
+                type="button"
+                onClick={toggleColapsado}
+                title={colapsado ? "Expandir Cuadro de Honor" : "Minimizar Cuadro de Honor"}
+                className="flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-black/60 px-2.5 text-[11px] font-bold text-slate-300 hover:border-amber-500/40 hover:text-amber-300 transition cursor-pointer"
+              >
+                <FontAwesomeIcon icon={colapsado ? faChevronDown : faChevronUp} className="h-3 w-3" />
+                <span className="hidden sm:inline">{colapsado ? "Expandir" : "Compactar"}</span>
+              </button>
+            )}
           </div>
         </div>
 
         {/* Contenido Principal: El Trabajador de la Semana (ocultable) */}
-        {!colapsado && (!campeon ? (
+        {(siempreExpandido || !colapsado) && (!campeon ? (
           <div className="p-8 text-center text-slate-400">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-dashed border-amber-500/40 bg-amber-500/10 text-amber-400">
               <FontAwesomeIcon icon={faTrophy} className="h-6 w-6" />
