@@ -62,6 +62,7 @@ export function NominaTable({
   };
 
   return (
+    <>
     <div className="samcro-panel overflow-hidden rounded-2xl border border-white/10 shadow-2xl">
       {/* Header del libro de nómina */}
       <div className="flex flex-col gap-3 border-b border-white/10 bg-[#0d0f15]/90 p-4">
@@ -343,14 +344,16 @@ export function NominaTable({
           </tbody>
         </table>
       </div>
-      {/* Modal Reporte Discord y CSV (solo superadmin) */}
-      {puedeExportar && mostrarExportar && (
-        <ExportarReporteModal
-          seccionKey={seccionKey}
-          offset={offset}
-          onClose={() => setMostrarExportar(false)}
-        />
-      )}
     </div>
+
+    {/* Modal Reporte Discord y CSV (solo superadmin) */}
+    {puedeExportar && mostrarExportar && (
+      <ExportarReporteModal
+        seccionKey={seccionKey}
+        offset={offset}
+        onClose={() => setMostrarExportar(false)}
+      />
+    )}
+    </>
   );
 }

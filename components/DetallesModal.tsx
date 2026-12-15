@@ -503,24 +503,25 @@ export function DetallesModal({
           </div>
         )}
 
-        {/* Visor de foto ampliada */}
-        {fotoAmpliada && (
-          <div
-            onClick={() => setFotoAmpliada(null)}
-            className="fixed inset-0 z-60 flex items-center justify-center bg-black/95 p-4 cursor-zoom-out"
-          >
-            <div className="relative max-h-[90vh] max-w-4xl overflow-hidden rounded-xl border border-white/20">
-              <img src={fotoAmpliada} alt="Foto comprobante ampliada" className="h-auto max-h-[85vh] w-auto object-contain" />
-              <button
-                onClick={() => setFotoAmpliada(null)}
-                className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/80 text-white border border-white/20 cursor-pointer"
-              >
-                <FontAwesomeIcon icon={faXmark} className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
+        {/* Visor de foto ampliada fuera de samcro-panel para no atrapar fixed */}
       </div>
+
+      {fotoAmpliada && (
+        <div
+          onClick={() => setFotoAmpliada(null)}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/95 p-4 cursor-zoom-out"
+        >
+          <div className="relative max-h-[90vh] max-w-4xl overflow-hidden rounded-xl border border-white/20">
+            <img src={fotoAmpliada} alt="Foto comprobante ampliada" className="h-auto max-h-[85vh] w-auto object-contain" />
+            <button
+              onClick={() => setFotoAmpliada(null)}
+              className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/80 text-white border border-white/20 cursor-pointer"
+            >
+              <FontAwesomeIcon icon={faXmark} className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

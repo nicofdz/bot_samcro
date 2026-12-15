@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { TrabajadorNomina } from "@/lib/nomina";
 import { formatPeso } from "./KpiStats";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -213,6 +214,16 @@ export function ExportarReporteModal({ seccionKey, offset, onClose }: ExportarRe
   const [usarPingReal, setUsarPingReal] = useState(false);
   const [textoEditable, setTextoEditable] = useState("");
   const [copiadoKey, setCopiadoKey] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
 
   useEffect(() => {
     const cargar = async () => {
@@ -299,10 +310,12 @@ export function ExportarReporteModal({ seccionKey, offset, onClose }: ExportarRe
     URL.revokeObjectURL(url);
   };
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-md"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -511,6 +524,7 @@ export function ExportarReporteModal({ seccionKey, offset, onClose }: ExportarRe
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
