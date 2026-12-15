@@ -26,13 +26,29 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Debes indicar el concepto o nombre del servicio" }, { status: 400 });
     }
 
-    if (isNaN(monto) || monto <= 0) {
-      return NextResponse.json({ error: "El monto debe ser mayor a $0" }, { status: 400 });
+    if (!Number.isFinite(monto) || monto <= 0 || monto > 1_000_000_000) {
+      return NextResponse.json({ error: "El monto debe ser un número válido mayor a $0" }, { status: 400 });
     }
 
     if (!fotoBase64) {
       return NextResponse.json(
         { error: "Debes adjuntar o pegar la captura de pantalla del comprobante (Ctrl + V)" },
+        { status: 400 }
+      );
+    }
+
+    const esFotoValida =
+      /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(fotoBase64) ||
+      /^https:\/\//i.test(fotoBase64);
+    if (!esFotoValida) {
+      return NextResponse.json(
+        { error: "Formato de comprobante no válido. Adjunta una imagen PNG, JPG o WebP." },
+        { status: 400 }
+      );
+    }
+    if (fotoBase64.length > 4_500_000) {
+      return NextResponse.json(
+        { error: "La captura excede el tamaño máximo permitido (3 MB)." },
         { status: 400 }
       );
     }

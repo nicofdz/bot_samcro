@@ -450,10 +450,10 @@ export function BitacoraTrabajadorView({ user, offset, onActualizacion }: Bitaco
             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 mt-1">
               <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
                 <FontAwesomeIcon icon={faUserCheck} className="h-3 w-3" />
-                {trabajadorInfo?.esDiscordOriginal ? (
-                  <span>Canal Discord Vinculado ({trabajadorInfo.nombre})</span>
+                {trabajadorInfo?.nombre ? (
+                  <span>Bitácora Vinculada ({trabajadorInfo.nombre})</span>
                 ) : (
-                  <span>Canal Web Sincronizado</span>
+                  <span>Bitácora Web Activa</span>
                 )}
               </span>
               <span>&bull;</span>

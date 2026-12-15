@@ -347,7 +347,11 @@ export function MiPerfilModal({
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-black text-amber-300 border border-amber-500/30 uppercase">
                 <FontAwesomeIcon icon={faShieldHalved} className="h-2.5 w-2.5" />
-                {user.rol === "superadmin" ? "Mesa Directiva // Superadmin" : "Jefe de Área // Oficial"}
+                {user.rol === "superadmin"
+                  ? "Mesa Directiva // Superadmin"
+                  : user.rol === "jefe"
+                  ? "Jefe de Área // Oficial"
+                  : "Miembro / Trabajador"}
               </span>
             </div>
 

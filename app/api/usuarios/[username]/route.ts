@@ -15,8 +15,18 @@ export async function PUT(
     const { username } = await context.params;
     const body = await request.json();
     const nuevoUsername = typeof body.nuevo_username === "string" ? body.nuevo_username.trim() : username;
-    const rol = body.rol || "trabajador";
-    const permisos = body.permisos || [];
+    const rolRaw = typeof body.rol === "string" ? body.rol : "trabajador";
+    const rolesValidos = ["trabajador", "jefe", "superadmin"];
+    if (!rolesValidos.includes(rolRaw)) {
+      return NextResponse.json({ error: "Rol no válido" }, { status: 400 });
+    }
+    const rol = rolRaw as "trabajador" | "jefe" | "superadmin";
+    const permisos: string[] =
+      rol === "trabajador"
+        ? []
+        : Array.isArray(body.permisos)
+        ? body.permisos.filter((p: unknown): p is string => typeof p === "string")
+        : [];
     const password = typeof body.password === "string" ? body.password.trim() : "";
     const nombre = typeof body.nombre === "string" ? body.nombre.trim() : null;
     const discord_id = typeof body.discord_id === "string" ? body.discord_id.trim() : null;

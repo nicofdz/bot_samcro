@@ -58,8 +58,18 @@ export async function POST(request: Request) {
     const body = await request.json();
     const username = (body.username || "").trim();
     const password = body.password || "";
-    const rol = body.rol || "trabajador";
-    const permisos = body.permisos || [];
+    const rolRaw = typeof body.rol === "string" ? body.rol : "trabajador";
+    const rolesValidos = ["trabajador", "jefe", "superadmin"];
+    if (!rolesValidos.includes(rolRaw)) {
+      return NextResponse.json({ error: "Rol no válido" }, { status: 400 });
+    }
+    const rol = rolRaw as "trabajador" | "jefe" | "superadmin";
+    const permisos: string[] =
+      rol === "trabajador"
+        ? []
+        : Array.isArray(body.permisos)
+        ? body.permisos.filter((p: unknown): p is string => typeof p === "string")
+        : [];
     const nombre = (body.nombre || "").trim() || null;
     const discord_id = (body.discord_id || "").trim() || null;
 
@@ -67,19 +77,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Faltan campos obligatorios" }, { status: 400 });
     }
 
+    await ensurePerfilColumns();
+
     const passwordHash = hashPassword(password);
     const nowIso = new Date().toISOString();
+    const discordIdFinal = discord_id || `web_${username.toLowerCase()}`;
+    const nombreCanal = nombre || username;
 
-    // Si tiene discord_id, buscar si ya tiene avatar_url en canales_trabajador
+    // Si tiene discordIdFinal, buscar si ya tiene avatar_url en canales_trabajador
     let avatarUrlAuto: string | null = null;
-    if (discord_id) {
-      const c = await queryOne<{ avatar_url: string | null }>(
-        "SELECT avatar_url FROM canales_trabajador WHERE discord_id = $1",
-        [discord_id]
-      );
-      if (c?.avatar_url) {
-        avatarUrlAuto = c.avatar_url;
-      }
+    const c = await queryOne<{ avatar_url: string | null }>(
+      "SELECT avatar_url FROM canales_trabajador WHERE discord_id = $1",
+      [discordIdFinal]
+    );
+    if (c?.avatar_url) {
+      avatarUrlAuto = c.avatar_url;
     }
 
     if (isPostgres()) {
@@ -94,34 +106,32 @@ export async function POST(request: Request) {
          nombre = COALESCE(EXCLUDED.nombre, usuarios.nombre),
          discord_id = COALESCE(EXCLUDED.discord_id, usuarios.discord_id),
          avatar_url = COALESCE(usuarios.avatar_url, EXCLUDED.avatar_url)`,
-        [username, passwordHash, rol, JSON.stringify(permisos), nowIso, nombre, discord_id, avatarUrlAuto]
+        [username, passwordHash, rol, JSON.stringify(permisos), nowIso, nombre, discordIdFinal, avatarUrlAuto]
       );
     } else {
       await query(
         `INSERT OR REPLACE INTO usuarios (username, password_hash, rol, permisos, debe_cambiar_password, creado_en, nombre, discord_id, avatar_url)
          VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8)`,
-        [username, passwordHash, rol, JSON.stringify(permisos), nowIso, nombre, discord_id, avatarUrlAuto]
+        [username, passwordHash, rol, JSON.stringify(permisos), nowIso, nombre, discordIdFinal, avatarUrlAuto]
       );
     }
 
-    // Sincronizar en canales_trabajador de forma segura (sin depender de ON CONFLICT)
-    if (nombre && discord_id) {
-      try {
-        const existeCanal = await queryOne(
-          "SELECT discord_id FROM canales_trabajador WHERE discord_id = $1",
-          [discord_id]
+    // Registrar/sincronizar inmediatamente en canales_trabajador para operación 100% web
+    try {
+      const existeCanal = await queryOne(
+        "SELECT discord_id FROM canales_trabajador WHERE discord_id = $1",
+        [discordIdFinal]
+      );
+      if (existeCanal) {
+        await query("UPDATE canales_trabajador SET nombre = $1 WHERE discord_id = $2", [nombreCanal, discordIdFinal]);
+      } else {
+        await query(
+          "INSERT INTO canales_trabajador (discord_id, nombre, canal_id) VALUES ($1, $2, 'web')",
+          [discordIdFinal, nombreCanal]
         );
-        if (existeCanal) {
-          await query("UPDATE canales_trabajador SET nombre = $1 WHERE discord_id = $2", [nombre, discord_id]);
-        } else {
-          await query(
-            "INSERT INTO canales_trabajador (discord_id, nombre, canal_id) VALUES ($1, $2, 'web')",
-            [discord_id, nombre]
-          );
-        }
-      } catch (errCanal) {
-        console.warn("Aviso al sincronizar canal trabajador:", errCanal);
       }
+    } catch (errCanal) {
+      console.warn("Aviso al sincronizar canal trabajador:", errCanal);
     }
 
     return NextResponse.json({ success: true });

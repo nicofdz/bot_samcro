@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { query, queryOne, ensurePerfilColumns, isPostgres } from "@/lib/db";
 
 export async function GET() {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser({ includeBadges: true });
   if (!user) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
@@ -13,7 +13,7 @@ export async function GET() {
 
 export async function PUT(request: Request) {
   try {
-    const user = await getCurrentUser();
+    const user = await getCurrentUser({ includeBadges: true });
     if (!user) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
@@ -22,9 +22,26 @@ export async function PUT(request: Request) {
 
     const body = await request.json();
     const nombre = typeof body.nombre === "string" ? body.nombre.trim() : null;
-    const avatar_url = typeof body.avatar_url === "string" ? body.avatar_url : null;
-    const discord_id = typeof body.discord_id === "string" ? body.discord_id.trim() : null;
+    const avatar_url = typeof body.avatar_url === "string" ? body.avatar_url.trim() : null;
     const nuevoUsername = typeof body.nuevo_username === "string" ? body.nuevo_username.trim() : user.username;
+
+    // Validar formato y tamaño de avatar_url para evitar payloads abusivos o URLs inseguras
+    if (avatar_url) {
+      const esDataImagen = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(avatar_url);
+      const esHttps = /^https:\/\//i.test(avatar_url);
+      if (!esDataImagen && !esHttps) {
+        return NextResponse.json(
+          { error: "Formato de imagen de perfil no válido" },
+          { status: 400 }
+        );
+      }
+      if (avatar_url.length > 750_000) {
+        return NextResponse.json(
+          { error: "La imagen de perfil supera el tamaño máximo permitido" },
+          { status: 400 }
+        );
+      }
+    }
 
     let usernameFinal = user.username;
 
@@ -67,37 +84,23 @@ export async function PUT(request: Request) {
       usernameFinal = nuevoUsername;
     }
 
-    // Actualizar nombre, avatar_url y discord_id (si se proveyó)
-    if (discord_id) {
-      await query(
-        "UPDATE usuarios SET nombre = $1, avatar_url = $2, discord_id = $3 WHERE username = $4",
-        [nombre, avatar_url, discord_id, usernameFinal]
-      );
+    // Actualizar únicamente nombre y avatar_url (discord_id solo lo administra superadmin)
+    await query(
+      "UPDATE usuarios SET nombre = $1, avatar_url = $2 WHERE username = $3",
+      [nombre, avatar_url || null, usernameFinal]
+    );
 
-      // Sincronizar en canales_trabajador (sin depender de ON CONFLICT)
-      if (nombre) {
-        try {
-          const existeCanal = await queryOne(
-            "SELECT discord_id FROM canales_trabajador WHERE discord_id = $1",
-            [discord_id]
-          );
-          if (existeCanal) {
-            await query("UPDATE canales_trabajador SET nombre = $1 WHERE discord_id = $2", [nombre, discord_id]);
-          } else {
-            await query(
-              "INSERT INTO canales_trabajador (discord_id, nombre, canal_id) VALUES ($1, $2, 'web')",
-              [discord_id, nombre]
-            );
-          }
-        } catch (errCanal) {
-          console.warn("Aviso al sincronizar canal trabajador:", errCanal);
-        }
+    // Sincronizar nombre y foto en su propio registro de canales_trabajador (operación 100% web)
+    if (user.discord_id) {
+      try {
+        const nombreCanal = nombre || usernameFinal;
+        await query(
+          "UPDATE canales_trabajador SET nombre = $1, avatar_url = $2 WHERE discord_id = $3",
+          [nombreCanal, avatar_url || null, user.discord_id]
+        );
+      } catch (errSync) {
+        console.warn("Aviso al sincronizar avatar/nombre en canales_trabajador:", errSync);
       }
-    } else {
-      await query(
-        "UPDATE usuarios SET nombre = $1, avatar_url = $2 WHERE username = $3",
-        [nombre, avatar_url, usernameFinal]
-      );
     }
 
     const updated = await queryOne<{
@@ -131,6 +134,7 @@ export async function PUT(request: Request) {
       permisos,
       debe_cambiar_password: Boolean(updated.debe_cambiar_password),
       discord_id: updated.discord_id || null,
+      es_trabajador_semana: Boolean(user.es_trabajador_semana),
     });
   } catch (error: any) {
     console.error("Error al actualizar perfil en /api/me:", error);

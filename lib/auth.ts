@@ -33,7 +33,9 @@ export function verifyPassword(storedHash: string, password: string): boolean {
   }
 }
 
-export async function getCurrentUser(): Promise<UserSession | null> {
+export async function getCurrentUser(options?: {
+  includeBadges?: boolean;
+}): Promise<UserSession | null> {
   try {
     const cookieStore = await cookies();
     const sessionId = cookieStore.get("session_id")?.value;
@@ -71,13 +73,15 @@ export async function getCurrentUser(): Promise<UserSession | null> {
     }
 
     let esCampeon = false;
-    try {
-      esCampeon = await esTrabajadorDeLaSemanaVigente({
-        username: user.username,
-        nombre: user.nombre,
-        discord_id: user.discord_id,
-      });
-    } catch {}
+    if (options?.includeBadges) {
+      try {
+        esCampeon = await esTrabajadorDeLaSemanaVigente({
+          username: user.username,
+          nombre: user.nombre,
+          discord_id: user.discord_id,
+        });
+      } catch {}
+    }
 
     return {
       username: user.username,
@@ -97,7 +101,13 @@ export async function getCurrentUser(): Promise<UserSession | null> {
 
 export async function createSession(username: string): Promise<string> {
   const sessionId = crypto.randomUUID();
+  const nowIso = new Date().toISOString();
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+  // Purga oportunista de sesiones vencidas (operación 100% web sin cron externo)
+  try {
+    await query("DELETE FROM sesiones WHERE expira_en <= $1", [nowIso]);
+  } catch {}
 
   await query(
     "INSERT INTO sesiones (session_id, username, expira_en) VALUES ($1, $2, $3)",

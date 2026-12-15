@@ -114,13 +114,47 @@ export async function ensurePerfilColumns(): Promise<void> {
   try {
     if (isPostgres()) {
       await query(`
+        CREATE TABLE IF NOT EXISTS usuarios (
+          username TEXT PRIMARY KEY,
+          password_hash TEXT NOT NULL,
+          rol TEXT NOT NULL DEFAULT 'trabajador',
+          permisos TEXT NOT NULL DEFAULT '[]',
+          debe_cambiar_password INTEGER DEFAULT 1,
+          creado_en TEXT NOT NULL,
+          nombre TEXT,
+          avatar_url TEXT,
+          discord_id TEXT
+        );
+        CREATE TABLE IF NOT EXISTS sesiones (
+          session_id TEXT PRIMARY KEY,
+          username TEXT NOT NULL,
+          expira_en TEXT NOT NULL
+        );
         ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS nombre TEXT;
         ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS avatar_url TEXT;
         ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS discord_id TEXT;
         CREATE TABLE IF NOT EXISTS canales_trabajador (
           discord_id TEXT PRIMARY KEY,
           nombre TEXT NOT NULL,
-          canal_id TEXT
+          canal_id TEXT,
+          avatar_url TEXT
+        );
+        ALTER TABLE canales_trabajador ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+        CREATE TABLE IF NOT EXISTS turnos_activos (
+          discord_id TEXT PRIMARY KEY,
+          nombre TEXT NOT NULL,
+          seccion TEXT NOT NULL,
+          canal_id TEXT NOT NULL,
+          hora_inicio TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS checklist_pagos (
+          clave TEXT PRIMARY KEY,
+          semana_inicio TEXT NOT NULL,
+          seccion TEXT NOT NULL,
+          nombre TEXT NOT NULL,
+          pagado INTEGER DEFAULT 1,
+          pagado_por TEXT,
+          pagado_en TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS registros (
           id SERIAL PRIMARY KEY,
@@ -152,10 +186,33 @@ export async function ensurePerfilColumns(): Promise<void> {
           otorgado_automatico INTEGER DEFAULT 1,
           creado_en TEXT NOT NULL
         );
+        CREATE INDEX IF NOT EXISTS idx_registros_creado_en ON registros (creado_en);
+        CREATE INDEX IF NOT EXISTS idx_registros_seccion_creado ON registros (seccion, creado_en);
+        CREATE INDEX IF NOT EXISTS idx_sesiones_expira ON sesiones (expira_en);
       `);
     } else {
       const db = getSqliteDb();
       if (db) {
+        try {
+          db.exec(`
+            CREATE TABLE IF NOT EXISTS usuarios (
+              username TEXT PRIMARY KEY,
+              password_hash TEXT NOT NULL,
+              rol TEXT NOT NULL DEFAULT 'trabajador',
+              permisos TEXT NOT NULL DEFAULT '[]',
+              debe_cambiar_password INTEGER DEFAULT 1,
+              creado_en TEXT NOT NULL,
+              nombre TEXT,
+              avatar_url TEXT,
+              discord_id TEXT
+            );
+            CREATE TABLE IF NOT EXISTS sesiones (
+              session_id TEXT PRIMARY KEY,
+              username TEXT NOT NULL,
+              expira_en TEXT NOT NULL
+            );
+          `);
+        } catch {}
         try {
           db.exec("ALTER TABLE usuarios ADD COLUMN nombre TEXT;");
         } catch {}
@@ -170,7 +227,8 @@ export async function ensurePerfilColumns(): Promise<void> {
             CREATE TABLE IF NOT EXISTS canales_trabajador (
               discord_id TEXT PRIMARY KEY,
               nombre TEXT NOT NULL,
-              canal_id TEXT
+              canal_id TEXT,
+              avatar_url TEXT
             );
             CREATE TABLE IF NOT EXISTS registros (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -202,7 +260,13 @@ export async function ensurePerfilColumns(): Promise<void> {
               otorgado_automatico INTEGER DEFAULT 1,
               creado_en TEXT NOT NULL
             );
+            CREATE INDEX IF NOT EXISTS idx_registros_creado_en ON registros (creado_en);
+            CREATE INDEX IF NOT EXISTS idx_registros_seccion_creado ON registros (seccion, creado_en);
+            CREATE INDEX IF NOT EXISTS idx_sesiones_expira ON sesiones (expira_en);
           `);
+        } catch {}
+        try {
+          db.exec("ALTER TABLE canales_trabajador ADD COLUMN avatar_url TEXT;");
         } catch {}
       }
     }

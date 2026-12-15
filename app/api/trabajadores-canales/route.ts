@@ -8,6 +8,9 @@ export async function GET() {
     if (!user) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
+    if (user.rol !== "superadmin") {
+      return NextResponse.json({ error: "Acceso restringido a administración" }, { status: 403 });
+    }
 
     const canales = await obtenerCanalesTrabajadores();
     return NextResponse.json(canales);

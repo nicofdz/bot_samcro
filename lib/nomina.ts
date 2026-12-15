@@ -5,6 +5,7 @@ import {
   HORAS_MINIMAS_SUELDO_BASE,
   DIA_CIERRE_SEMANA,
   HORA_CIERRE_SEMANA,
+  ZONA_HORARIA,
 } from "./config";
 import { query } from "./db";
 
@@ -24,45 +25,113 @@ export interface RangoSemana {
   }>;
 }
 
+function getZonedParts(date: Date, timeZone: string) {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  const parts = formatter.formatToParts(date);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value || 0);
+  return {
+    year: get("year"),
+    month: get("month"),
+    day: get("day"),
+    hour: get("hour") === 24 ? 0 : get("hour"),
+    minute: get("minute"),
+    second: get("second"),
+  };
+}
+
+function getTimeZoneOffsetMs(date: Date, timeZone: string): number {
+  const p = getZonedParts(date, timeZone);
+  const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  return asUtc - date.getTime();
+}
+
+function zonedWallTimeToUtc(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  timeZone: string
+): Date {
+  const guessMs = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  const offset1 = getTimeZoneOffsetMs(new Date(guessMs), timeZone);
+  const adjustedMs = guessMs - offset1;
+  const offset2 = getTimeZoneOffsetMs(new Date(adjustedMs), timeZone);
+  return new Date(guessMs - offset2);
+}
+
 export function obtenerRangoSemana(offset: number = 0): {
   inicioUtc: Date;
   finUtc: Date;
   inicioLocal: Date;
   finLocal: Date;
 } {
-  // Configuración de cierre: Domingo 16:00
+  // Configuración de cierre: Domingo 16:00 hora local de ZONA_HORARIA (con soporte DST real)
   const [cierreH, cierreM] = HORA_CIERRE_SEMANA.split(":").map(Number);
-  
-  // Ahora aproximado en Chile (UTC-3 por defecto)
   const ahora = new Date();
-  
-  // Calculamos el próximo domingo 16:00 UTC (ajustando a la hora de cierre chilena, UTC+3)
-  const diaSemana = ahora.getUTCDay(); // 0 es Domingo
-  // En JS: 0=Dom, 1=Lun, ..., 6=Sab
-  // En config DIA_CIERRE_SEMANA = 6 (formato python donde 0=Lun, 6=Dom).
-  // Por tanto, el día objetivo en JS es 0 (Domingo).
-  let diasHastaCierre = (0 - diaSemana + 7) % 7;
-  
-  const finUtc = new Date(ahora);
-  finUtc.setUTCDate(finUtc.getUTCDate() + diasHastaCierre);
-  // Domingo a las 16:00 hora de Chile es ~19:00 UTC (Chile UTC-3) o 20:00 UTC (Chile UTC-4)
-  // Usamos 19:00 UTC como estándar
-  finUtc.setUTCHours(cierreH + 3, cierreM, 0, 0);
+  const localAhora = getZonedParts(ahora, ZONA_HORARIA);
 
-  if (finUtc.getTime() < ahora.getTime()) {
-    finUtc.setUTCDate(finUtc.getUTCDate() + 7);
+  // En config DIA_CIERRE_SEMANA = 6 (formato Python: 0=Lun..6=Dom) -> JS: 0=Dom..6=Sab
+  const targetJsDay = (DIA_CIERRE_SEMANA + 1) % 7;
+  const diaSemanaLocal = new Date(Date.UTC(localAhora.year, localAhora.month - 1, localAhora.day)).getUTCDay();
+  const diasHastaCierre = (targetJsDay - diaSemanaLocal + 7) % 7;
+
+  const finLocal = new Date(
+    Date.UTC(localAhora.year, localAhora.month - 1, localAhora.day + diasHastaCierre, cierreH, cierreM, 0, 0)
+  );
+
+  let finUtc = zonedWallTimeToUtc(
+    finLocal.getUTCFullYear(),
+    finLocal.getUTCMonth() + 1,
+    finLocal.getUTCDate(),
+    cierreH,
+    cierreM,
+    ZONA_HORARIA
+  );
+
+  if (finUtc.getTime() <= ahora.getTime()) {
+    finLocal.setUTCDate(finLocal.getUTCDate() + 7);
+    finUtc = zonedWallTimeToUtc(
+      finLocal.getUTCFullYear(),
+      finLocal.getUTCMonth() + 1,
+      finLocal.getUTCDate(),
+      cierreH,
+      cierreM,
+      ZONA_HORARIA
+    );
   }
 
   if (offset !== 0) {
-    finUtc.setUTCDate(finUtc.getUTCDate() + offset * 7);
+    finLocal.setUTCDate(finLocal.getUTCDate() + offset * 7);
+    finUtc = zonedWallTimeToUtc(
+      finLocal.getUTCFullYear(),
+      finLocal.getUTCMonth() + 1,
+      finLocal.getUTCDate(),
+      cierreH,
+      cierreM,
+      ZONA_HORARIA
+    );
   }
 
-  const inicioUtc = new Date(finUtc);
-  inicioUtc.setUTCDate(inicioUtc.getUTCDate() - 7);
-
-  // Fechas locales (restando 3 horas de UTC)
-  const inicioLocal = new Date(inicioUtc.getTime() - 3 * 3600 * 1000);
-  const finLocal = new Date(finUtc.getTime() - 3 * 3600 * 1000);
+  const inicioLocal = new Date(finLocal);
+  inicioLocal.setUTCDate(inicioLocal.getUTCDate() - 7);
+  const inicioUtc = zonedWallTimeToUtc(
+    inicioLocal.getUTCFullYear(),
+    inicioLocal.getUTCMonth() + 1,
+    inicioLocal.getUTCDate(),
+    cierreH,
+    cierreM,
+    ZONA_HORARIA
+  );
 
   return { inicioUtc, finUtc, inicioLocal, finLocal };
 }

@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { queryOne } from "@/lib/db";
+import { queryOne, ensurePerfilColumns } from "@/lib/db";
 import { verifyPassword, createSession } from "@/lib/auth";
 
 export async function POST(request: Request) {
   try {
+    await ensurePerfilColumns();
+
     const body = await request.json();
     const username = (body.username || "").trim();
     const password = body.password || "";

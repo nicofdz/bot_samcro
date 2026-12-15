@@ -51,7 +51,7 @@ export function AdminUsuariosView() {
   const [nuevoNombre, setNuevoNombre] = useState("");
   const [nuevoDiscordId, setNuevoDiscordId] = useState("");
   const [nuevoRol, setNuevoRol] = useState<"trabajador" | "jefe" | "superadmin">("trabajador");
-  const [nuevosPermisos, setNuevosPermisos] = useState<string[]>(["mecanica"]);
+  const [nuevosPermisos, setNuevosPermisos] = useState<string[]>([]);
   const [canalSeleccionado, setCanalSeleccionado] = useState<string>("");
   const [guardando, setGuardando] = useState(false);
 
@@ -171,7 +171,7 @@ export function AdminUsuariosView() {
       setNuevoDiscordId("");
       setCanalSeleccionado("");
       setNuevoRol("trabajador");
-      setNuevosPermisos(["mecanica"]);
+      setNuevosPermisos([]);
       setMensajeExito("¡Usuario creado exitosamente!");
       setTimeout(() => setMensajeExito(null), 4000);
       cargarDatos();
@@ -320,7 +320,7 @@ export function AdminUsuariosView() {
           Administración de Cuentas y Accesos
         </h2>
         <p className="text-xs text-slate-400 font-medium">
-          Crea y edita accesos para trabajadores y directiva, asignando su canal de Discord correspondiente para no duplicar datos
+          Crea y edita accesos web para trabajadores y directiva, gestionando sus perfiles, roles y permisos
         </p>
       </div>
 
@@ -333,45 +333,45 @@ export function AdminUsuariosView() {
           </h3>
 
           <form onSubmit={handleCrearUsuario} className="mt-4 space-y-4">
-            {/* Selector de Miembro de Discord para Cero Duplicidad */}
+            {/* Selector opcional de historial existente para no duplicar */}
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5 mb-1">
                 <FontAwesomeIcon icon={faLink} className="h-3 w-3" />
-                <span>Vincular a Miembro de Discord (Sin duplicar)</span>
+                <span>Vincular a Historial Existente (Opcional)</span>
               </label>
               <select
                 value={canalSeleccionado}
                 onChange={handleSelectCanal}
                 className="w-full rounded-xl border border-amber-500/30 bg-black/70 px-3 py-2 text-xs font-semibold text-amber-300 outline-none transition focus:border-amber-500"
               >
-                <option value="">— Seleccionar miembro de la lista ({canales.length} registrados) —</option>
+                <option value="">— Cuenta nueva web (automático) —</option>
                 {!canales.some((c) => c.discord_id === canalSeleccionado) && canalSeleccionado && (
                   <option value={canalSeleccionado}>
-                    {nuevoNombre || "Canal personalizado"} (Discord ID: {canalSeleccionado})
+                    {nuevoNombre || "Perfil personalizado"} (ID: {canalSeleccionado})
                   </option>
                 )}
                 {canales.map((c) => (
                   <option key={c.discord_id} value={c.discord_id}>
-                    {c.nombre} (Discord ID: {c.discord_id})
+                    {c.nombre} (ID: {c.discord_id})
                   </option>
                 ))}
               </select>
 
               <div className="mt-2">
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Discord ID del Trabajador (Auto o Manual)
+                  ID de Trabajador (Opcional — se genera automáticamente si queda vacío)
                 </label>
                 <input
                   type="text"
                   value={nuevoDiscordId}
                   onChange={(e) => handleInputDiscordIdNuevo(e.target.value.trim())}
-                  placeholder="Ej. 1567337545996435537"
+                  placeholder="Dejar vacío para cuenta nueva web"
                   className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3 py-1.5 text-xs font-mono font-semibold text-amber-300 outline-none transition focus:border-amber-500"
                 />
               </div>
 
               <p className="text-[10px] text-slate-400 mt-1">
-                Al seleccionar un miembro o pegar su Discord ID, sus turnos y ventas web quedarán en su misma bitácora de Discord.
+                Solo selecciónalo si quieres enlazar la cuenta a registros previos ya existentes en la nómina.
               </p>
             </div>
 
@@ -425,7 +425,11 @@ export function AdminUsuariosView() {
               </label>
               <select
                 value={nuevoRol}
-                onChange={(e) => setNuevoRol(e.target.value as "trabajador" | "jefe" | "superadmin")}
+                onChange={(e) => {
+                  const nextRol = e.target.value as "trabajador" | "jefe" | "superadmin";
+                  setNuevoRol(nextRol);
+                  if (nextRol === "trabajador") setNuevosPermisos([]);
+                }}
                 className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3 py-2 text-xs font-semibold text-slate-200 outline-none transition focus:border-amber-500"
               >
                 <option value="trabajador">Trabajador / Miembro (Bitácora Personal)</option>
@@ -730,7 +734,11 @@ export function AdminUsuariosView() {
                 </label>
                 <select
                   value={editRol}
-                  onChange={(e) => setEditRol(e.target.value as "trabajador" | "jefe" | "superadmin")}
+                  onChange={(e) => {
+                    const nextRol = e.target.value as "trabajador" | "jefe" | "superadmin";
+                    setEditRol(nextRol);
+                    if (nextRol === "trabajador") setEditPermisos([]);
+                  }}
                   className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3 py-2 text-xs font-semibold text-slate-200 outline-none transition focus:border-amber-500"
                 >
                   <option value="trabajador">Trabajador / Miembro (Bitácora Personal)</option>

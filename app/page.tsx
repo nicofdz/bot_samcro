@@ -124,27 +124,29 @@ export default function DashboardPage() {
 
   // Verificar si el usuario tiene permisos de directiva o visualización de áreas de nómina
   const tienePermisosAreas = Boolean(
-    user && (
-      user.rol === "superadmin" ||
-      user.rol === "jefe" ||
-      user.permisos.includes("consolidado") ||
-      Object.keys(SECCIONES).some((s) => user.permisos.includes(s))
-    )
+    user &&
+      (user.rol === "superadmin" ||
+        (user.rol === "jefe" &&
+          (user.permisos.includes("consolidado") ||
+            Object.keys(SECCIONES).some((s) => user.permisos.includes(s)))))
   );
 
   // Lista de tabs permitidas para este usuario (con iconos Font Awesome)
   const tabsDisponibles = useMemo(() => {
     if (!user) return [];
+    const esDirectiva = user.rol === "superadmin" || user.rol === "jefe";
     return [
       ...(user.rol === "trabajador"
         ? [{ key: "bitacora", label: "Mi Bitácora", icon: ICONOS_SECCION.bitacora }]
         : []),
-      ...(user.rol === "superadmin" || user.permisos.includes("consolidado")
+      ...(esDirectiva && (user.rol === "superadmin" || user.permisos.includes("consolidado"))
         ? [{ key: "consolidado", label: "Consolidado", icon: ICONOS_SECCION.consolidado }]
         : []),
-      ...Object.entries(SECCIONES)
-        .filter(([k]) => user.rol === "superadmin" || user.permisos.includes("consolidado") || user.permisos.includes(k))
-        .map(([k, v]) => ({ key: k, label: v.nombre_visible, icon: ICONOS_SECCION[k] || faWrench })),
+      ...(esDirectiva
+        ? Object.entries(SECCIONES)
+            .filter(([k]) => user.rol === "superadmin" || user.permisos.includes("consolidado") || user.permisos.includes(k))
+            .map(([k, v]) => ({ key: k, label: v.nombre_visible, icon: ICONOS_SECCION[k] || faWrench }))
+        : []),
       ...(user.rol !== "trabajador"
         ? [{ key: "bitacora", label: "Mi Bitácora", icon: ICONOS_SECCION.bitacora }]
         : []),
@@ -180,7 +182,7 @@ export default function DashboardPage() {
 
   // Trabajadores consolidados (todas las secciones combinadas)
   const trabajadoresConsolidados = useMemo<TrabajadorNomina[]>(() => {
-    const mapa: Record<string, TrabajadorNomina> = {};
+    const mapa: Record<string, TrabajadorNomina & { _tieneSeccionConPago: boolean }> = {};
 
     for (const [secKey, secList] of Object.entries(datosNomina)) {
       if (secKey.startsWith("_") || !Array.isArray(secList)) continue;
@@ -199,6 +201,7 @@ export default function DashboardPage() {
             discord_id: t.discord_id,
             avatar_url: t.avatar_url || null,
             esTrabajadorSemana: t.esTrabajadorSemana || false,
+            _tieneSeccionConPago: false,
           };
         } else {
           if (!mapa[t.nombre].avatar_url && t.avatar_url) {
@@ -214,8 +217,11 @@ export default function DashboardPage() {
         mapa[t.nombre].nServicios += t.nServicios;
         mapa[t.nombre].comisiones += t.comisiones;
         mapa[t.nombre].total += t.total;
-        if (!t.pagado) {
-          mapa[t.nombre].pagado = false;
+        if (t.total > 0) {
+          mapa[t.nombre]._tieneSeccionConPago = true;
+          if (!t.pagado) {
+            mapa[t.nombre].pagado = false;
+          }
         }
         if (t.esJefe) {
           mapa[t.nombre].esJefe = true;
@@ -223,7 +229,12 @@ export default function DashboardPage() {
       }
     }
 
-    return Object.values(mapa).sort((a, b) => b.total - a.total);
+    return Object.values(mapa)
+      .map(({ _tieneSeccionConPago, ...item }) => ({
+        ...item,
+        pagado: _tieneSeccionConPago ? item.pagado : false,
+      }))
+      .sort((a, b) => b.total - a.total);
   }, [datosNomina]);
 
   // Lista de trabajadores de la pestaña activa
@@ -246,9 +257,11 @@ export default function DashboardPage() {
       tabActiva === "consolidado"
         ? Object.keys(SECCIONES).filter((k) => {
             const list = datosNomina[k] as TrabajadorNomina[] | undefined;
-            return list?.some((t) => t.nombre === nombre);
+            return list?.some((t) => t.nombre === nombre && t.total > 0);
           })
         : [tabActiva];
+
+    if (seccionesAfectadas.length === 0) return;
 
     // 1. Actualización optimista inmediata en memoria (0ms, sin recargar toda la tabla)
     setDatosNomina((prev) => {

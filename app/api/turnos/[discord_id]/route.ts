@@ -26,8 +26,8 @@ export async function DELETE(
 
     const tienePermiso =
       user.rol === "superadmin" ||
-      user.permisos.includes("consolidado") ||
-      user.permisos.includes(turno.seccion);
+      (user.rol === "jefe" &&
+        (user.permisos.includes("consolidado") || user.permisos.includes(turno.seccion)));
 
     if (!tienePermiso) {
       return NextResponse.json({ error: "No autorizado para esta sección" }, { status: 403 });

@@ -18,6 +18,10 @@ export async function GET(
     const { searchParams } = new URL(request.url);
     const offset = parseInt(searchParams.get("offset") || "0", 10) || 0;
 
+    if (user.rol === "trabajador") {
+      return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+    }
+
     const tieneConsolidado = user.rol === "superadmin" || user.permisos.includes("consolidado");
 
     if (seccion === "_todos") {
@@ -47,10 +51,10 @@ export async function GET(
         FROM registros
         WHERE seccion IN (${placeholders})
           AND creado_en >= $${nextIdx} AND creado_en < $${nextIdx + 1}
-          AND (nombre = $${nextIdx + 2} OR discord_id = $${nextIdx + 2})
+          AND (nombre = $${nextIdx + 2} OR discord_id = $${nextIdx + 3})
         ORDER BY creado_en DESC
       `;
-      params = [...seccionesPermitidas, inicioUtcIso, finUtcIso, username];
+      params = [...seccionesPermitidas, inicioUtcIso, finUtcIso, username, username];
     } else {
       queryText = `
         SELECT id, discord_id, nombre, seccion, tipo, horas, servicio_nombre, monto, comision, nota,
@@ -58,10 +62,10 @@ export async function GET(
         FROM registros
         WHERE seccion = $1
           AND creado_en >= $2 AND creado_en < $3
-          AND (nombre = $4 OR discord_id = $4)
+          AND (nombre = $4 OR discord_id = $5)
         ORDER BY creado_en DESC
       `;
-      params = [seccion, inicioUtcIso, finUtcIso, username];
+      params = [seccion, inicioUtcIso, finUtcIso, username, username];
     }
 
     const registros = await query(queryText, params);
@@ -75,8 +79,8 @@ export async function GET(
         canal_id: string;
         hora_inicio: string;
       }>(
-        "SELECT discord_id, nombre, seccion, canal_id, hora_inicio FROM turnos_activos WHERE nombre = $1 OR discord_id = $1",
-        [username]
+        "SELECT discord_id, nombre, seccion, canal_id, hora_inicio FROM turnos_activos WHERE nombre = $1 OR discord_id = $2",
+        [username, username]
       );
 
       if (turnosActivos.length > 0) {

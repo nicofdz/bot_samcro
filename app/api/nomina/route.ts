@@ -24,14 +24,88 @@ export async function GET(request: Request) {
     const inicioUtcIso = inicioUtc.toISOString();
     const finUtcIso = finUtc.toISOString();
 
-    // 1. Checklist de pagos para esta semana
-    const checklistRows = await query<{
-      seccion: string;
-      nombre: string;
-      pagado_por: string;
-      pagado_en: string;
-    }>("SELECT seccion, nombre, pagado_por, pagado_en FROM checklist_pagos WHERE semana_inicio = $1", [
-      inicioUtcIso,
+    const tieneAccesoAreas =
+      user.rol === "superadmin" ||
+      (user.rol === "jefe" &&
+        (user.permisos.includes("consolidado") ||
+          Object.keys(SECCIONES).some((s) => user.permisos.includes(s))));
+
+    // Lista de semanas disponibles (-7 a 0)
+    const semanasDisponibles = [];
+    for (let o = 0; o >= -7; o--) {
+      const rango = obtenerRangoSemana(o);
+      let label = "";
+      if (o === 0) {
+        label = `Semana Actual (${formatoFechaCorta(rango.inicioLocal)} - ${formatoFechaCorta(rango.finLocal)})`;
+      } else if (o === -1) {
+        label = `Semana Anterior (${formatoFechaCorta(rango.inicioLocal)} - ${formatoFechaCorta(rango.finLocal)})`;
+      } else {
+        label = `Hace ${-o} semanas (${formatoFechaCorta(rango.inicioLocal)} - ${formatoFechaCorta(rango.finLocal)})`;
+      }
+
+      semanasDisponibles.push({
+        offset: o,
+        label,
+        rango: `${formatoFechaHora(rango.inicioLocal)} al ${formatoFechaHora(rango.finLocal)}`,
+        es_actual: o === 0,
+      });
+    }
+
+    const infoSemana = {
+      offset,
+      inicio_local: formatoFechaHora(inicioLocal),
+      fin_local: formatoFechaHora(finLocal),
+      rango_texto: `${formatoFechaCorta(inicioLocal)} al ${formatoFechaHora(finLocal)}`,
+      es_actual: offset === 0,
+      semanas: semanasDisponibles,
+    };
+
+    const data: Record<string, any> = {};
+
+    // Si es trabajador sin permisos de directiva, no exponer nóminas ni turnos activos de otros miembros
+    if (!tieneAccesoAreas) {
+      for (const seccionKey of Object.keys(SECCIONES)) {
+        data[seccionKey] = [];
+      }
+      data["_turnos_activos"] = [];
+      data["_trabajador_semana"] = null;
+      data["_info_semana"] = infoSemana;
+      return NextResponse.json(data);
+    }
+
+    // Consultas base en paralelo para acelerar la carga
+    const [checklistRows, canales, usuarios, resumenSemana, turnos] = await Promise.all([
+      query<{
+        seccion: string;
+        nombre: string;
+        pagado_por: string;
+        pagado_en: string;
+      }>("SELECT seccion, nombre, pagado_por, pagado_en FROM checklist_pagos WHERE semana_inicio = $1", [
+        inicioUtcIso,
+      ]),
+      query<{ discord_id: string; nombre: string; avatar_url: string | null }>(
+        "SELECT discord_id, nombre, avatar_url FROM canales_trabajador"
+      ),
+      query<{
+        username: string;
+        nombre: string | null;
+        discord_id: string | null;
+        rol: string;
+        avatar_url: string | null;
+      }>("SELECT username, nombre, discord_id, rol, avatar_url FROM usuarios"),
+      obtenerTrabajadorSemana(offset).catch((errRank) => {
+        console.warn("Aviso al calcular ranking de trabajador de la semana:", errRank);
+        return null;
+      }),
+      offset === 0
+        ? query<{
+            discord_id: string;
+            nombre: string;
+            seccion: string;
+            canal_id: string;
+            hora_inicio: string;
+          }>("SELECT discord_id, nombre, seccion, canal_id, hora_inicio FROM turnos_activos ORDER BY hora_inicio ASC")
+        : Promise.resolve([]),
     ]);
 
     const checklist: Record<string, { pagado_por?: string; pagado_en?: string }> = {};
@@ -42,23 +116,11 @@ export async function GET(request: Request) {
       };
     }
 
-    // 2. Canales de trabajadores registrados (con foto de perfil de Discord)
-    const canales = await query<{ discord_id: string; nombre: string; avatar_url: string | null }>(
-      "SELECT discord_id, nombre, avatar_url FROM canales_trabajador"
-    );
     const trabajadoresActivos: Record<string, { nombre: string; avatar_url?: string | null }> = {};
     for (const c of canales) {
       trabajadoresActivos[c.discord_id] = { nombre: c.nombre, avatar_url: c.avatar_url || null };
     }
 
-    // 3. Usuarios registrados para detectar jefes y fotos de perfil
-    const usuarios = await query<{
-      username: string;
-      nombre: string | null;
-      discord_id: string | null;
-      rol: string;
-      avatar_url: string | null;
-    }>("SELECT username, nombre, discord_id, rol, avatar_url FROM usuarios");
     const usuariosDb: Record<string, { rol: string; avatar_url?: string | null }> = {};
     for (const u of usuarios) {
       const rol = u.rol;
@@ -82,26 +144,21 @@ export async function GET(request: Request) {
       if (u.discord_id) asignar(u.discord_id.trim());
     }
 
-    // 4. Calcular ranking y Trabajador de la Semana para este periodo
-    let resumenSemana = null;
-    let campeonNombre: string | null = null;
-    try {
-      resumenSemana = await obtenerTrabajadorSemana(offset);
-      campeonNombre = resumenSemana.ganador ? resumenSemana.ganador.nombre : null;
-    } catch (errRank) {
-      console.warn("Aviso al calcular ranking de trabajador de la semana:", errRank);
-    }
+    const campeonNombre = resumenSemana?.ganador ? resumenSemana.ganador.nombre : null;
 
-    // 5. Calcular nómina por sección según permisos
-    const data: Record<string, any> = {};
-    for (const seccionKey of Object.keys(SECCIONES)) {
-      const tieneAcceso =
-        user.rol === "superadmin" ||
-        user.permisos.includes("consolidado") ||
-        user.permisos.includes(seccionKey);
+    // Calcular nómina por sección permitida en paralelo
+    const seccionesEntries = await Promise.all(
+      Object.keys(SECCIONES).map(async (seccionKey) => {
+        const tieneAcceso =
+          user.rol === "superadmin" ||
+          user.permisos.includes("consolidado") ||
+          user.permisos.includes(seccionKey);
 
-      if (tieneAcceso) {
-        data[seccionKey] = await calcularNominaParaSeccion(
+        if (!tieneAcceso) {
+          return [seccionKey, []] as const;
+        }
+
+        const nominaSeccion = await calcularNominaParaSeccion(
           seccionKey,
           inicioUtcIso,
           finUtcIso,
@@ -110,56 +167,17 @@ export async function GET(request: Request) {
           usuariosDb,
           campeonNombre
         );
-      } else {
-        data[seccionKey] = [];
-      }
+        return [seccionKey, nominaSeccion] as const;
+      })
+    );
+
+    for (const [seccionKey, nominaSeccion] of seccionesEntries) {
+      data[seccionKey] = nominaSeccion;
     }
 
     data["_trabajador_semana"] = resumenSemana;
-
-    // 5. Turnos activos en tiempo real (solo si semana actual offset == 0)
-    if (offset === 0) {
-      const turnos = await query<{
-        discord_id: string;
-        nombre: string;
-        seccion: string;
-        canal_id: string;
-        hora_inicio: string;
-      }>("SELECT discord_id, nombre, seccion, canal_id, hora_inicio FROM turnos_activos ORDER BY hora_inicio ASC");
-      data["_turnos_activos"] = turnos;
-    } else {
-      data["_turnos_activos"] = [];
-    }
-
-    // 6. Lista de semanas disponibles (-7 a 0)
-    const semanasDisponibles = [];
-    for (let o = 0; o >= -7; o--) {
-      const rango = obtenerRangoSemana(o);
-      let label = "";
-      if (o === 0) {
-        label = `Semana Actual (${formatoFechaCorta(rango.inicioLocal)} - ${formatoFechaCorta(rango.finLocal)})`;
-      } else if (o === -1) {
-        label = `Semana Anterior (${formatoFechaCorta(rango.inicioLocal)} - ${formatoFechaCorta(rango.finLocal)})`;
-      } else {
-        label = `Hace ${-o} semanas (${formatoFechaCorta(rango.inicioLocal)} - ${formatoFechaCorta(rango.finLocal)})`;
-      }
-
-      semanasDisponibles.push({
-        offset: o,
-        label,
-        rango: `${formatoFechaHora(rango.inicioLocal)} al ${formatoFechaHora(rango.finLocal)}`,
-        es_actual: o === 0,
-      });
-    }
-
-    data["_info_semana"] = {
-      offset,
-      inicio_local: formatoFechaHora(inicioLocal),
-      fin_local: formatoFechaHora(finLocal),
-      rango_texto: `${formatoFechaCorta(inicioLocal)} al ${formatoFechaHora(finLocal)}`,
-      es_actual: offset === 0,
-      semanas: semanasDisponibles,
-    };
+    data["_turnos_activos"] = turnos;
+    data["_info_semana"] = infoSemana;
 
     return NextResponse.json(data);
   } catch (error: any) {

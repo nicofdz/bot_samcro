@@ -22,8 +22,8 @@ export async function POST(request: Request) {
 
     const tienePermiso =
       user.rol === "superadmin" ||
-      user.permisos.includes("consolidado") ||
-      user.permisos.includes(seccion);
+      (user.rol === "jefe" &&
+        (user.permisos.includes("consolidado") || user.permisos.includes(seccion)));
 
     if (!tienePermiso) {
       return NextResponse.json({ error: "No autorizado para esta sección" }, { status: 403 });

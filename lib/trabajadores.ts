@@ -177,6 +177,14 @@ export async function resolverIdentidadTrabajador(user: {
         [discordIdFinal, nombreFinal]
       );
     }
+
+    // Persistir el ID estable en usuarios para evitar duplicados si luego cambia su username
+    if (!user.discord_id) {
+      await query(
+        "UPDATE usuarios SET discord_id = $1 WHERE username = $2 AND (discord_id IS NULL OR discord_id = '')",
+        [discordIdFinal, user.username]
+      );
+    }
   } catch (err) {
     console.warn("Aviso al auto-registrar canal de trabajador:", err);
   }

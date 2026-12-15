@@ -58,7 +58,7 @@ export function TurnosActivosView({ turnos, onTurnoFinalizado }: TurnosActivosVi
   }, [turnos]);
 
   const handleCerrarTurno = async (discordId: string, nombre: string) => {
-    if (!confirm(`¿Deseas cerrar el turno de ${nombre}?`)) return;
+    if (!confirm(`¿Deseas cerrar y descartar el turno activo de ${nombre}? (No se sumarán horas automáticamente)`)) return;
 
     setCerrandoId(discordId);
     try {
@@ -112,7 +112,7 @@ export function TurnosActivosView({ turnos, onTurnoFinalizado }: TurnosActivosVi
             Turnos de Trabajo en Vivo &bull; Radar SAMCRO
           </h2>
           <p className="text-xs text-slate-400 font-medium">
-            Monitoreo en tiempo real de miembros con turno activo en los canales de Discord
+            Monitoreo en tiempo real de miembros con turno activo en el Club
           </p>
         </div>
 
@@ -140,7 +140,7 @@ export function TurnosActivosView({ turnos, onTurnoFinalizado }: TurnosActivosVi
           <FontAwesomeIcon icon={faClock} className="h-8 w-8 text-slate-600 mb-3" />
           <p className="text-sm font-bold text-slate-300">No hay ningún turno abierto en este momento.</p>
           <p className="text-xs text-slate-500 mt-1">
-            Los miembros inician turno desde su canal privado de Discord con el panel interactivo.
+            Los miembros inician y finalizan sus turnos directamente desde su pestaña Mi Bitácora.
           </p>
         </div>
       ) : (

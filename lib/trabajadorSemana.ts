@@ -219,7 +219,9 @@ export async function obtenerCampeonVigenteYLider(): Promise<{
 }
 
 /**
- * Verifica si un usuario porta actualmente la corona de Trabajador de la Semana
+ * Verifica si un usuario porta actualmente la corona de Trabajador de la Semana.
+ * Consulta primero el registro persistido en `trabajador_semana` (O(1) por PK)
+ * para evitar recalcular todos los registros en cada petición.
  */
 export async function esTrabajadorDeLaSemanaVigente(identificadores: {
   username?: string | null;
@@ -227,17 +229,37 @@ export async function esTrabajadorDeLaSemanaVigente(identificadores: {
   discord_id?: string | null;
 }): Promise<boolean> {
   try {
-    const campeon = await obtenerTrabajadorSemana(-1);
-    if (!campeon.ganador) return false;
+    await ensurePerfilColumns();
+    const { inicioUtc } = obtenerRangoSemana(-1);
+    const inicioIso = inicioUtc.toISOString();
 
-    const g = campeon.ganador;
-    if (identificadores.discord_id && g.discord_id && identificadores.discord_id === g.discord_id) {
+    let ganador: {
+      discord_id?: string | null;
+      username?: string | null;
+      nombre?: string | null;
+    } | null = await queryOne<{
+      discord_id: string | null;
+      username: string | null;
+      nombre: string;
+    }>(
+      "SELECT discord_id, username, nombre FROM trabajador_semana WHERE semana_inicio = $1",
+      [inicioIso]
+    );
+
+    if (!ganador) {
+      const campeon = await obtenerTrabajadorSemana(-1);
+      ganador = campeon.ganador;
+    }
+
+    if (!ganador) return false;
+
+    if (identificadores.discord_id && ganador.discord_id && identificadores.discord_id === ganador.discord_id) {
       return true;
     }
-    if (identificadores.username && g.username && identificadores.username.toLowerCase() === g.username.toLowerCase()) {
+    if (identificadores.username && ganador.username && identificadores.username.toLowerCase() === ganador.username.toLowerCase()) {
       return true;
     }
-    if (identificadores.nombre && g.nombre && identificadores.nombre.toLowerCase().trim() === g.nombre.toLowerCase().trim()) {
+    if (identificadores.nombre && ganador.nombre && identificadores.nombre.toLowerCase().trim() === ganador.nombre.toLowerCase().trim()) {
       return true;
     }
     return false;

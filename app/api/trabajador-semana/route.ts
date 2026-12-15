@@ -15,6 +15,15 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const offset = parseInt(searchParams.get("offset") || "0", 10) || 0;
 
+    if (offset === 0 || offset === -1) {
+      const resumenGeneral = await obtenerCampeonVigenteYLider();
+      return NextResponse.json({
+        periodoSeleccionado: offset === 0 ? resumenGeneral.liderActual : resumenGeneral.campeonVigente,
+        campeonVigente: resumenGeneral.campeonVigente,
+        liderActual: resumenGeneral.liderActual,
+      });
+    }
+
     const [datosPeriodo, resumenGeneral] = await Promise.all([
       obtenerTrabajadorSemana(offset),
       obtenerCampeonVigenteYLider(),

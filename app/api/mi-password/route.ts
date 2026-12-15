@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser, hashPassword } from "@/lib/auth";
-import { query } from "@/lib/db";
+import { getCurrentUser, hashPassword, verifyPassword } from "@/lib/auth";
+import { query, queryOne } from "@/lib/db";
 
 export async function PUT(request: Request) {
   try {
@@ -10,13 +10,36 @@ export async function PUT(request: Request) {
     }
 
     const body = await request.json();
-    const nuevaPassword = (body.nueva_password || "").trim();
+    const nuevaPassword = typeof body.nueva_password === "string" ? body.nueva_password.trim() : "";
+    const passwordActual = typeof body.password_actual === "string" ? body.password_actual : "";
 
-    if (!nuevaPassword || nuevaPassword.length < 4) {
+    if (!nuevaPassword || nuevaPassword.length < 6) {
       return NextResponse.json(
-        { error: "La contraseña debe tener al menos 4 caracteres" },
+        { error: "La contraseña debe tener al menos 6 caracteres" },
         { status: 400 }
       );
+    }
+
+    // Si no es cambio obligatorio de primer ingreso, verificar la contraseña actual
+    if (!user.debe_cambiar_password) {
+      if (!passwordActual) {
+        return NextResponse.json(
+          { error: "Debes ingresar tu contraseña actual" },
+          { status: 400 }
+        );
+      }
+
+      const dbUser = await queryOne<{ password_hash: string }>(
+        "SELECT password_hash FROM usuarios WHERE username = $1",
+        [user.username]
+      );
+
+      if (!dbUser || !verifyPassword(dbUser.password_hash, passwordActual)) {
+        return NextResponse.json(
+          { error: "La contraseña actual es incorrecta" },
+          { status: 400 }
+        );
+      }
     }
 
     const passwordHash = hashPassword(nuevaPassword);
