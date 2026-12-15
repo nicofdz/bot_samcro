@@ -20,6 +20,7 @@ interface NominaTableProps {
   seccionNombre: string;
   trabajadores: TrabajadorNomina[];
   offset: number;
+  puedeExportar?: boolean;
   onVerDetalles: (trabajador: TrabajadorNomina) => void;
   onTogglePagado: (nombre: string, nuevoEstado: boolean) => Promise<void>;
 }
@@ -29,6 +30,7 @@ export function NominaTable({
   seccionNombre,
   trabajadores,
   offset,
+  puedeExportar = false,
   onVerDetalles,
   onTogglePagado,
 }: NominaTableProps) {
@@ -95,15 +97,17 @@ export function NominaTable({
               />
             </div>
 
-            {/* Botón Reporte Discord / CSV */}
-            <button
-              type="button"
-              onClick={() => setMostrarExportar(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-black uppercase tracking-wider text-amber-300 hover:bg-amber-500/25 hover:border-amber-400 transition cursor-pointer shadow-sm"
-            >
-              <FontAwesomeIcon icon={faPaperPlane} className="h-3.5 w-3.5 text-amber-400" />
-              <span>Reporte Discord / CSV</span>
-            </button>
+            {/* Botón Reporte Discord / CSV (solo superadmin) */}
+            {puedeExportar && (
+              <button
+                type="button"
+                onClick={() => setMostrarExportar(true)}
+                className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-black uppercase tracking-wider text-amber-300 hover:bg-amber-500/25 hover:border-amber-400 transition cursor-pointer shadow-sm"
+              >
+                <FontAwesomeIcon icon={faPaperPlane} className="h-3.5 w-3.5 text-amber-400" />
+                <span>Reporte Discord / CSV</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -334,8 +338,8 @@ export function NominaTable({
           </tbody>
         </table>
       </div>
-      {/* Modal Reporte Discord y CSV */}
-      {mostrarExportar && (
+      {/* Modal Reporte Discord y CSV (solo superadmin) */}
+      {puedeExportar && mostrarExportar && (
         <ExportarReporteModal
           seccionKey={seccionKey}
           offset={offset}

@@ -526,6 +526,7 @@ export default function DashboardPage() {
                 }
                 trabajadores={trabajadoresActuales}
                 offset={offset}
+                puedeExportar={user.rol === "superadmin"}
                 onVerDetalles={(t) =>
                   setModalDetalle({
                     seccionKey: tabActiva === "consolidado" ? "_todos" : tabActiva,

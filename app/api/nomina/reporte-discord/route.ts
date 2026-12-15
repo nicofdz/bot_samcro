@@ -71,8 +71,11 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
-    if (user.rol === "trabajador") {
-      return NextResponse.json({ error: "Acceso restringido a jefatura" }, { status: 403 });
+    if (user.rol !== "superadmin") {
+      return NextResponse.json(
+        { error: "Acceso restringido a Mesa Directiva (superadmin)" },
+        { status: 403 }
+      );
     }
 
     const { searchParams } = new URL(request.url);
